@@ -1,0 +1,288 @@
+{
+  "base": "http://127.0.0.1:5199/",
+  "when": "2026-11-07T14:49:54.654Z",
+  "checks": [
+    {
+      "name": "landing renders heading",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "unsupported .las shows a helpful error",
+      "ok": true,
+      "detail": "LAS is a point cloud, not a Gaussian Splat Open LAS/LAZ files in the SpatialSense point cloud viewer."
+    },
+    {
+      "name": "non-Gaussian .ply is rejected with an explanation",
+      "ok": true,
+      "detail": "106 B · STAYS ON YOUR DEVICE / "
+    },
+    {
+      "name": ".splat loads to ready",
+      "ok": true,
+      "detail": "first splats 2065 ms, 710479 splats, LoD=built-in-browser"
+    },
+    {
+      "name": ".splat has splats on screen",
+      "ok": true,
+      "detail": "618706 active"
+    },
+    {
+      "name": "framing: camera outside near plane & clip planes fitted",
+      "ok": true,
+      "detail": "near 0.0321 far 642.87 dist 303.15"
+    },
+    {
+      "name": "render on demand: no frames while idle",
+      "ok": true,
+      "detail": "0 frames rendered in 1.5 s of idle"
+    },
+    {
+      "name": ".splat orbit moves the camera",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": ".splat orbit has no long main-thread stalls (>200 ms)",
+      "ok": true,
+      "detail": "34 long tasks, max 151 ms"
+    },
+    {
+      "name": "double-click focus responds",
+      "ok": true,
+      "detail": "Focused on surface"
+    },
+    {
+      "name": "quality change applies without reloading the scene",
+      "ok": true,
+      "detail": "pixel ratio 2 → 1, active 497035"
+    },
+    {
+      "name": "fullscreen enters and exits",
+      "ok": true,
+      "detail": "entered=true exited=true"
+    },
+    {
+      "name": "second scene (.spz) loads to ready",
+      "ok": true,
+      "detail": "first splats 496 ms, 177132 splats, SH 3"
+    },
+    {
+      "name": "RAD shows coarse splats progressively (refining or ready)",
+      "ok": true,
+      "detail": "first splats 4535 ms (wall 5393 ms), 35046917 total"
+    },
+    {
+      "name": "RAD: unattended refinement is throttled (≤ 17 fps)",
+      "ok": true,
+      "detail": "24 frames in 1.5 s while 3 fetchers still streaming"
+    },
+    {
+      "name": "no GPU texture leak across repeated open/close",
+      "ok": true,
+      "detail": "closed-state textures per cycle: 8 → 8 → 8 (before any scene: 3, after 1st scene: 7)"
+    },
+    {
+      "name": "no uncaught page errors",
+      "ok": true,
+      "detail": ""
+    }
+  ],
+  "scenes": {
+    "splat": {
+      "phase": "ready",
+      "wallMs": 2077,
+      "info": {
+        "id": "mw6ishgg-3p60w",
+        "name": "hk.splat",
+        "sizeBytes": 22735328,
+        "format": "splat",
+        "formatLabel": "SPLAT",
+        "sourceKind": "file",
+        "totalSplats": 710479,
+        "shDegree": 0,
+        "lodMode": "built-in-browser"
+      },
+      "firstLightMs": 2065,
+      "readyMs": 2065,
+      "activeSplats": 618706,
+      "drawingBuffer": {
+        "width": 2880,
+        "height": 1800,
+        "pixelRatio": 2
+      },
+      "clip": {
+        "near": 0.03214373892160771,
+        "far": 642.8747784321542
+      },
+      "pose": {
+        "target": [
+          -0.7421875,
+          -32.3828125,
+          10.015625
+        ],
+        "yaw": 0.2154866776461628,
+        "pitch": 0.42,
+        "distance": 303.14670028262367
+      },
+      "error": null,
+      "interaction": {
+        "framesRendered": 295,
+        "renderedFps": 36.6,
+        "intervalAvgMs": 31.95,
+        "intervalP95Ms": 50,
+        "longTasks": 34,
+        "longTaskMs": 2674,
+        "longTaskMaxMs": 151,
+        "activeSplats": 668290,
+        "cameraMoved": true
+      },
+      "performanceQuality": {
+        "framesRendered": 315,
+        "renderedFps": 59.9,
+        "intervalAvgMs": 16.67,
+        "intervalP95Ms": 16.7,
+        "longTasks": 0,
+        "longTaskMs": 0,
+        "longTaskMaxMs": 0,
+        "activeSplats": 500000,
+        "cameraMoved": true
+      },
+      "texturesWhileLoaded": 9
+    },
+    "spz": {
+      "phase": "ready",
+      "wallMs": 724,
+      "info": {
+        "id": "mw6it5dk-14q0k",
+        "name": "butterfly.spz",
+        "sizeBytes": 4025604,
+        "format": "spz",
+        "formatLabel": "SPZ",
+        "sourceKind": "file",
+        "totalSplats": 177132,
+        "shDegree": 3,
+        "lodMode": "none"
+      },
+      "firstLightMs": 496,
+      "readyMs": 496,
+      "activeSplats": 177132,
+      "drawingBuffer": {
+        "width": 2880,
+        "height": 1800,
+        "pixelRatio": 2
+      },
+      "clip": {
+        "near": 0.7594879145212589,
+        "far": 6.075903316170071
+      },
+      "pose": {
+        "target": [
+          -0.067626953125,
+          0.09814453125,
+          -0.0897216796875
+        ],
+        "yaw": 0.31844495787183325,
+        "pitch": 0.42,
+        "distance": 3.005185897698594
+      },
+      "error": null,
+      "textures": {
+        "beforeSwap": 7,
+        "afterSwap": 12
+      },
+      "texturesLoaded": 12,
+      "interaction": {
+        "framesRendered": 285,
+        "renderedFps": 57.8,
+        "intervalAvgMs": 16.67,
+        "intervalP95Ms": 16.7,
+        "longTasks": 0,
+        "longTaskMs": 0,
+        "longTaskMaxMs": 0,
+        "activeSplats": 177132,
+        "cameraMoved": true
+      }
+    },
+    "rad": {
+      "phase": "refining",
+      "wallMs": 3488,
+      "info": {
+        "id": "mw6itcue-f9gpd",
+        "name": "hobbiton-lod.rad",
+        "sizeBytes": 645971032,
+        "format": "rad",
+        "formatLabel": "RAD",
+        "sourceKind": "url",
+        "totalSplats": 35046917,
+        "shDegree": 0,
+        "lodMode": "paged"
+      },
+      "firstLightMs": 4535,
+      "readyMs": null,
+      "activeSplats": 49170,
+      "drawingBuffer": {
+        "width": 2880,
+        "height": 1800,
+        "pixelRatio": 2
+      },
+      "clip": {
+        "near": 1,
+        "far": 194.80708123363098
+      },
+      "pose": {
+        "target": [
+          -11.08050537109375,
+          6.842945396900177,
+          -11.765459060668945
+        ],
+        "yaw": 0.32367320924205084,
+        "pitch": 0.42,
+        "distance": 96.51587310484986
+      },
+      "error": null,
+      "after6s": {
+        "fps": 11,
+        "frameIntervalMs": 16.666666666666668,
+        "frameIntervalP95Ms": 16.700000000000728,
+        "cpuRenderMs": 0.8833333323399226,
+        "activeSplats": 332629,
+        "drawingBuffer": {
+          "width": 2880,
+          "height": 1800,
+          "pixelRatio": 2
+        },
+        "resolutionScale": 1,
+        "budgetScale": 1,
+        "splatBudget": 1600000,
+        "idle": false,
+        "textures": 11,
+        "geometries": 2,
+        "jsHeapMB": 575.5801115036011,
+        "totalFramesRendered": 364
+      },
+      "interaction": {
+        "framesRendered": 395,
+        "renderedFps": 53.6,
+        "intervalAvgMs": 17.78,
+        "intervalP95Ms": 16.8,
+        "longTasks": 6,
+        "longTaskMs": 366,
+        "longTaskMaxMs": 86,
+        "activeSplats": 754102,
+        "cameraMoved": true
+      },
+      "finalPhase": "refining",
+      "activeAfterWait": 1503381
+    }
+  },
+  "texturesClosedAfterFirstScene": 7,
+  "texturesBaseline": 3,
+  "texturesCycle": [
+    8,
+    8,
+    8
+  ],
+  "texturesAfterClose": 8,
+  "pageErrors": []
+}

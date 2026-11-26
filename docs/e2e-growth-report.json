@@ -1,0 +1,145 @@
+{
+  "when": "2026-11-07T14:53:41.919Z",
+  "checks": [
+    {
+      "name": "home: hero heading visible",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "home: live hero preview renders",
+      "ok": true,
+      "detail": "first splats 3246 ms, 256009 splats, 8.2 MB fetched"
+    },
+    {
+      "name": "home: SEO meta",
+      "ok": true,
+      "detail": "Gaussian Splat Viewer: explore the world in 3D | SpatialSense"
+    },
+    {
+      "name": "home: wheel over hero scrolls the page (not trapped)",
+      "ok": true,
+      "detail": "scrollTop 0 → 800"
+    },
+    {
+      "name": "home: collection mosaic shows a curated set",
+      "ok": true,
+      "detail": "10 cards"
+    },
+    {
+      "name": "home: no sales form interrupting the page",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "home: hero engine pauses when scrolled off-screen",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "lead: validates required fields",
+      "ok": true,
+      "detail": "4 errors shown"
+    },
+    {
+      "name": "lead: hands off to spatialsense.app/free-trial with prefill + UTM",
+      "ok": true,
+      "detail": "https://www.spatialsense.app/free-trial?utm_source=splat_studio&utm_medium=lead_form&utm_campaign=free_viewer&email=pm%40contractor.example&company=Example+Builders&role=contractor&capture_type=construction&offer=walkthrough"
+    },
+    {
+      "name": "explore: public gallery has a curated collection (≥ 15 scenes)",
+      "ok": true,
+      "detail": "15 cards"
+    },
+    {
+      "name": "explore: category tabs filter the collection",
+      "ok": true,
+      "detail": "9 tabs · Vehicles shows 3"
+    },
+    {
+      "name": "credits: every public scene credited with author + licence",
+      "ok": true,
+      "detail": "15 rows"
+    },
+    {
+      "name": "explore: internal mode adds unlicensed scenes, clearly labelled",
+      "ok": true,
+      "detail": "19 cards"
+    },
+    {
+      "name": "sample: fast preview is explorable while full detail streams",
+      "ok": true,
+      "detail": "first splats 3700 ms · 375,000 splats · phase refining"
+    },
+    {
+      "name": "sample: full scene replaces the preview in place",
+      "ok": true,
+      "detail": "6,956,285 splats · full detail at 54920 ms (wall 55090 ms)"
+    },
+    {
+      "name": "sample: swap keeps the visitor's camera",
+      "ok": true,
+      "detail": "Δyaw 1.36e-3 rad · Δdistance 0.000%"
+    },
+    {
+      "name": "sample: per-scene SEO meta + OG image",
+      "ok": true,
+      "detail": "Steel-frame construction site · Gaussian Splat | SpatialSense"
+    },
+    {
+      "name": "scene report: shows measured facts",
+      "ok": true,
+      "detail": "Splats | 6,956,285 | File size | 212 MB | Format | SPLAT | Colour | Base colour only"
+    },
+    {
+      "name": "scene report: recommends RAD + keeping colour for this .splat",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "scene report: CTA tagged health_report",
+      "ok": true,
+      "detail": "https://www.spatialsense.app/?utm_source=splat_studio&utm_medium=health_report&utm_campaign=free_viewer"
+    },
+    {
+      "name": "pro tool gate explains the SpatialSense feature",
+      "ok": true,
+      "detail": "Overlay your BIM and CAD"
+    },
+    {
+      "name": "capture: exports a PNG of the current view",
+      "ok": true,
+      "detail": "construction-spatialsense.png · 2880×1800 · 2782 KB"
+    },
+    {
+      "name": "sample → product prompt appears after exploring (not before)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "gallery scene: BMW opens in 3D with its author + licence credited",
+      "ok": true,
+      "detail": "BMW M235i · roman-apollo · MIT"
+    },
+    {
+      "name": "analytics: funnel events recorded",
+      "ok": true,
+      "detail": "file_load_started, file_loaded, scene_health_report_viewed, capture_exported"
+    },
+    {
+      "name": "analytics: no file names, emails or company in any payload",
+      "ok": true,
+      "detail": "10 events checked"
+    },
+    {
+      "name": "mobile: poster-only hero (no splat download), no horizontal overflow",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "no uncaught page errors",
+      "ok": true,
+      "detail": ""
+    }
+  ]
+}
