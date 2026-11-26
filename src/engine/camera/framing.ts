@@ -84,6 +84,52 @@ export function framePose(bounds: Pick<RobustBounds, 'center' | 'radius'>, fovDe
   return { target: [...bounds.center], yaw: Math.PI * 0.18, pitch: 0.42, distance };
 }
 
+/**
+ * A 3/4 view of a box (BIM models are boxes, not blobs): the longer horizontal side runs
+ * across the screen, flat models (sites, roads, rail) are seen from higher up, and the
+ * distance fits the box's eight corners into the view frustum rather than its bounding sphere,
+ * which leaves long or flat models tiny.
+ */
+export function framePoseForBox(
+  bounds: Pick<RobustBounds, 'min' | 'max' | 'center'>,
+  fovDeg: number,
+  aspect: number,
+  /** Keep this viewing direction (e.g. "fit" without turning the model) instead of choosing one. */
+  angles?: { yaw: number; pitch: number },
+  margin = 1.08,
+): OrbitPose {
+  const ex = bounds.max[0] - bounds.min[0];
+  const ey = bounds.max[1] - bounds.min[1];
+  const ez = bounds.max[2] - bounds.min[2];
+  const horizontal = Math.max(ex, ez, 1e-6);
+  const yaw = angles?.yaw ?? (ex >= ez ? Math.PI * 0.18 : Math.PI * 0.32);
+  const pitch = angles?.pitch ?? (ey < horizontal * 0.12 ? 0.78 : ey > horizontal * 1.5 ? 0.3 : 0.42);
+  // camera basis for this yaw/pitch (Y up): `back` points from the target to the camera
+  const cp = Math.cos(pitch);
+  const back: Vec3 = [cp * Math.sin(yaw), Math.sin(pitch), cp * Math.cos(yaw)];
+  const right: Vec3 = [Math.cos(yaw), 0, -Math.sin(yaw)];
+  const up: Vec3 = [
+    back[1] * right[2] - back[2] * right[1],
+    back[2] * right[0] - back[0] * right[2],
+    back[0] * right[1] - back[1] * right[0],
+  ];
+  const tanV = Math.tan((fovDeg * Math.PI) / 360);
+  const tanH = tanV * aspect;
+  let distance = 1e-3;
+  for (let i = 0; i < 8; i++) {
+    const c: Vec3 = [
+      (i & 1 ? bounds.max[0] : bounds.min[0]) - bounds.center[0],
+      (i & 2 ? bounds.max[1] : bounds.min[1]) - bounds.center[1],
+      (i & 4 ? bounds.max[2] : bounds.min[2]) - bounds.center[2],
+    ];
+    const x = c[0] * right[0] + c[1] * right[1] + c[2] * right[2];
+    const y = c[0] * up[0] + c[1] * up[1] + c[2] * up[2];
+    const z = c[0] * back[0] + c[1] * back[1] + c[2] * back[2];
+    distance = Math.max(distance, z + Math.abs(x) / tanH, z + Math.abs(y) / tanV);
+  }
+  return { target: [...bounds.center], yaw, pitch, distance: distance * margin };
+}
+
 /** Camera position for an orbit pose (Y up). */
 export function poseToPosition(p: OrbitPose): Vec3 {
   const cp = Math.cos(p.pitch);
@@ -114,4 +160,45 @@ export function fitClipPlanes(
   const nearCap = Math.max(orbitDistance * 0.25, nearFloor);
   const near = Math.min(Math.max(along - r, nearFloor), nearCap, 1.0);
   return { near, far };
+}
+
+/** An element's bounds, and whether it is a placeholder/marker class (proxy, space, annotation…). */
+export interface ItemBox {
+  min: Vec3;
+  max: Vec3;
+  marker: boolean;
+}
+
+/**
+ * The box to frame a BIM model on. IFC files often carry small markers far from the building
+ * (survey points, north arrows, placeholder proxies); framing their union leaves the building a
+ * speck, and a site plane around a building does the same. Frame the regular elements, plus
+ * any marker that lies within them, padded by a quarter of their size.
+ * Clip planes keep using the full model box, so nothing is ever cut off.
+ */
+export function framingBox(items: ItemBox[]): Pick<RobustBounds, 'min' | 'max' | 'center' | 'radius'> | null {
+  const core = items.filter((i) => !i.marker);
+  const base = unionOf(core.length ? core : items);
+  if (!base) return null;
+  const pad = 0.25 * Math.hypot(base.max[0] - base.min[0], base.max[1] - base.min[1], base.max[2] - base.min[2]);
+  // a marker joins the frame only when it lies within the padded core (a site plane around it doesn't)
+  const near = (i: ItemBox) => [0, 1, 2].every((a) => i.min[a]! >= base.min[a]! - pad && i.max[a]! <= base.max[a]! + pad);
+  const box = unionOf([...core, ...items.filter((i) => i.marker && near(i))]) ?? base;
+  const center: Vec3 = [(box.min[0] + box.max[0]) / 2, (box.min[1] + box.max[1]) / 2, (box.min[2] + box.max[2]) / 2];
+  const radius = Math.max(1e-3, 0.5 * Math.hypot(box.max[0] - box.min[0], box.max[1] - box.min[1], box.max[2] - box.min[2]));
+  return { ...box, center, radius };
+}
+
+function unionOf(items: Pick<ItemBox, 'min' | 'max'>[]): { min: Vec3; max: Vec3 } | null {
+  const valid = items.filter((i) => [0, 1, 2].every((a) => Number.isFinite(i.min[a]) && Number.isFinite(i.max[a]) && i.max[a]! >= i.min[a]!));
+  if (!valid.length) return null;
+  const min: Vec3 = [Infinity, Infinity, Infinity];
+  const max: Vec3 = [-Infinity, -Infinity, -Infinity];
+  for (const i of valid) {
+    for (let a = 0; a < 3; a++) {
+      min[a] = Math.min(min[a]!, i.min[a]!);
+      max[a] = Math.max(max[a]!, i.max[a]!);
+    }
+  }
+  return { min, max };
 }

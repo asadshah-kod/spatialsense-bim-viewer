@@ -1,6 +1,10 @@
 {
-  "base": "http://127.0.0.1:5199/",
-  "when": "2026-11-07T14:49:54.654Z",
+  "base": "http://127.0.0.1:5200/",
+  "when": "2026-11-26T13:35:32.134Z",
+  "files": {
+    "ifc": "AdvancedProject.ifc",
+    "ifc2": "infra-bridge-ifc4x3.ifc"
+  },
   "checks": [
     {
       "name": "landing renders heading",
@@ -8,29 +12,64 @@
       "detail": ""
     },
     {
-      "name": "unsupported .las shows a helpful error",
+      "name": "unsupported .rvt shows a truthful message, nothing is read",
       "ok": true,
-      "detail": "LAS is a point cloud, not a Gaussian Splat Open LAS/LAZ files in the SpatialSense point cloud viewer."
+      "detail": "RVT is a native Revit project, not IFC Export it from Revit as IFC (File → Export → IFC), then open the .ifc file."
     },
     {
-      "name": "non-Gaussian .ply is rejected with an explanation",
+      "name": "unsupported .las explained",
       "ok": true,
-      "detail": "106 B · STAYS ON YOUR DEVICE / "
+      "detail": "LAS is a point cloud, not a BIM model"
     },
     {
-      "name": ".splat loads to ready",
+      "name": "unsupported .glb explained",
       "ok": true,
-      "detail": "first splats 2065 ms, 710479 splats, LoD=built-in-browser"
+      "detail": "GLB is a mesh model, not IFC"
     },
     {
-      "name": ".splat has splats on screen",
+      "name": "unsupported .splat explained",
       "ok": true,
-      "detail": "618706 active"
+      "detail": "This is a Gaussian Splat, not a BIM model"
     },
     {
-      "name": "framing: camera outside near plane & clip planes fitted",
+      "name": "unsupported .dwg explained",
       "ok": true,
-      "detail": "near 0.0321 far 642.87 dist 303.15"
+      "detail": "DWG is a CAD drawing, not a BIM model"
+    },
+    {
+      "name": "renamed non-IFC .ifc is rejected before conversion, with a reason",
+      "ok": true,
+      "detail": "IFC · 35 B · STAYS ON YOUR DEVICE / "
+    },
+    {
+      "name": "test IFC file available",
+      "ok": true,
+      "detail": "/tmp/claude-1000/-home-kodifly-Documents-Kodifly-spatialsense-bim-viewer/6cc68b2c-6c01-41dd-b527-8b8ab62d62d8/scratchpad/big/AdvancedProject.ifc"
+    },
+    {
+      "name": "local .ifc converts and loads to ready",
+      "ok": true,
+      "detail": "AdvancedProject.ifc: 42.3 MB IFC2X3, 1775 elements, 10 storeys, 14 classes"
+    },
+    {
+      "name": "loading phases come from real signals, in order",
+      "ok": true,
+      "detail": "reading → converting → loading-fragments → framing → first-light → ready"
+    },
+    {
+      "name": "conversion progress is reported while converting",
+      "ok": true,
+      "detail": "18 progress updates · conversion 6968 ms · first frame 7785 ms"
+    },
+    {
+      "name": "model is on screen (triangles drawn)",
+      "ok": true,
+      "detail": "11,676 triangles"
+    },
+    {
+      "name": "framing: clip planes fitted to the model",
+      "ok": true,
+      "detail": "near 0.051 far 1020.3 distance 425.3"
     },
     {
       "name": "render on demand: no frames while idle",
@@ -38,14 +77,19 @@
       "detail": "0 frames rendered in 1.5 s of idle"
     },
     {
-      "name": ".splat orbit moves the camera",
+      "name": "orbit moves the camera",
       "ok": true,
       "detail": ""
     },
     {
-      "name": ".splat orbit has no long main-thread stalls (>200 ms)",
+      "name": "orbit has no long main-thread stalls (>200 ms)",
       "ok": true,
-      "detail": "34 long tasks, max 151 ms"
+      "detail": "0 long tasks, max 0 ms"
+    },
+    {
+      "name": "render on demand: idle again after moving (fragments frozen)",
+      "ok": true,
+      "detail": "0 frames in 1.5 s"
     },
     {
       "name": "double-click focus responds",
@@ -53,9 +97,14 @@
       "detail": "Focused on surface"
     },
     {
-      "name": "quality change applies without reloading the scene",
+      "name": "quality change applies at runtime without reloading the model",
       "ok": true,
-      "detail": "pixel ratio 2 → 1, active 497035"
+      "detail": "pixel ratio 2 → 1, edges off, same model id"
+    },
+    {
+      "name": "inspector shows measured IFC facts",
+      "ok": true,
+      "detail": ""
     },
     {
       "name": "fullscreen enters and exits",
@@ -63,24 +112,54 @@
       "detail": "entered=true exited=true"
     },
     {
-      "name": "second scene (.spz) loads to ready",
+      "name": "distance tool arms from the dock menu, with a hint",
       "ok": true,
-      "detail": "first splats 496 ms, 177132 splats, SH 3"
+      "detail": "Click two points on the model"
     },
     {
-      "name": "RAD shows coarse splats progressively (refining or ready)",
+      "name": "distance between two snapped points shows a metre label",
       "ok": true,
-      "detail": "first splats 4535 ms (wall 5393 ms), 35046917 total"
+      "detail": "label \"353.75 m\" · measured 353.7513 m between screen points (374,342) → (1066,612)"
     },
     {
-      "name": "RAD: unattended refinement is throttled (≤ 17 fps)",
+      "name": "Esc stops the distance tool; the measurement stays",
       "ok": true,
-      "detail": "24 frames in 1.5 s while 3 fetchers still streaming"
+      "detail": ""
     },
     {
-      "name": "no GPU texture leak across repeated open/close",
+      "name": "clear removes every measurement",
       "ok": true,
-      "detail": "closed-state textures per cycle: 8 → 8 → 8 (before any scene: 3, after 1st scene: 7)"
+      "detail": ""
+    },
+    {
+      "name": "every locked tool opens the gate card with the free-trial CTA",
+      "ok": true,
+      "detail": "explorer:Model tree (Explorer) · 2d3d:2D / 3D · projection:Perspective / Ortho · first-person:First-person · spaces:IFC Spaces · hide:Hide objects · select:Select objects · marquee:Marquee select · angle:Angle measurement · section:Section / Slice"
+    },
+    {
+      "name": "locked tools change nothing in the view",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "second IFC file available",
+      "ok": true,
+      "detail": "/home/kodifly/Documents/Kodifly/spatialsense-bim-viewer/public/samples/ifc/infra-bridge-ifc4x3.ifc"
+    },
+    {
+      "name": "second model (IFC4.3) loads to ready",
+      "ok": true,
+      "detail": "IFC4X3_ADD2, 48 elements, conversion 463 ms, first frame 790 ms"
+    },
+    {
+      "name": "no GPU leak across repeated open/close",
+      "ok": true,
+      "detail": "closed-state textures/geometries per cycle: 0t/0g → 0t/0g → 0t/0g (empty engine: 0t/0g)"
+    },
+    {
+      "name": "leaving the viewer removes its canvas",
+      "ok": true,
+      "detail": "fragments worker fetched 6× this session"
     },
     {
       "name": "no uncaught page errors",
@@ -89,200 +168,159 @@
     }
   ],
   "scenes": {
-    "splat": {
+    "ifc": {
       "phase": "ready",
-      "wallMs": 2077,
+      "wallMs": 7889,
       "info": {
-        "id": "mw6ishgg-3p60w",
-        "name": "hk.splat",
-        "sizeBytes": 22735328,
-        "format": "splat",
-        "formatLabel": "SPLAT",
+        "id": "mwxlhxkz-rd7d0",
+        "name": "AdvancedProject.ifc",
+        "sizeBytes": 44337371,
+        "format": "ifc",
+        "formatLabel": "IFC",
         "sourceKind": "file",
-        "totalSplats": 710479,
-        "shDegree": 0,
-        "lodMode": "built-in-browser"
+        "schema": "IFC2X3",
+        "elementCount": 1775,
+        "storeys": 10,
+        "categories": 14,
+        "conversionMs": 6968.4000000059605,
+        "prebuilt": false
       },
-      "firstLightMs": 2065,
-      "readyMs": 2065,
-      "activeSplats": 618706,
+      "conversionMs": 6968,
+      "firstLightMs": 7785,
+      "triangles": 11676,
       "drawingBuffer": {
-        "width": 2880,
-        "height": 1800,
-        "pixelRatio": 2
+        "width": 2160,
+        "height": 1350,
+        "pixelRatio": 1.5
       },
       "clip": {
-        "near": 0.03214373892160771,
-        "far": 642.8747784321542
+        "near": 0.051015229283550415,
+        "far": 1020.3045856710082
       },
       "pose": {
         "target": [
-          -0.7421875,
-          -32.3828125,
-          10.015625
+          0.7779601274387176,
+          17.692299729783016,
+          35.813623056256986
         ],
-        "yaw": 0.2154866776461628,
+        "yaw": 0.21968630229575745,
         "pitch": 0.42,
-        "distance": 303.14670028262367
+        "distance": 425.3431854849704
       },
+      "phases": [
+        "reading",
+        "converting",
+        "loading-fragments",
+        "framing",
+        "first-light",
+        "ready"
+      ],
+      "conversionSteps": 18,
       "error": null,
       "interaction": {
-        "framesRendered": 295,
-        "renderedFps": 36.6,
-        "intervalAvgMs": 31.95,
-        "intervalP95Ms": 50,
-        "longTasks": 34,
-        "longTaskMs": 2674,
-        "longTaskMaxMs": 151,
-        "activeSplats": 668290,
+        "framesRendered": 278,
+        "renderedFps": 60,
+        "intervalAvgMs": 16.67,
+        "intervalP95Ms": 16.8,
+        "longTasks": 0,
+        "longTaskMaxMs": 0,
+        "triangles": 365990,
+        "drawingBuffer": "2160×1350",
         "cameraMoved": true
       },
       "performanceQuality": {
-        "framesRendered": 315,
-        "renderedFps": 59.9,
+        "framesRendered": 306,
+        "renderedFps": 58.4,
         "intervalAvgMs": 16.67,
         "intervalP95Ms": 16.7,
         "longTasks": 0,
-        "longTaskMs": 0,
         "longTaskMaxMs": 0,
-        "activeSplats": 500000,
+        "triangles": 647267,
+        "drawingBuffer": "1440×900",
         "cameraMoved": true
       },
-      "texturesWhileLoaded": 9
-    },
-    "spz": {
-      "phase": "ready",
-      "wallMs": 724,
-      "info": {
-        "id": "mw6it5dk-14q0k",
-        "name": "butterfly.spz",
-        "sizeBytes": 4025604,
-        "format": "spz",
-        "formatLabel": "SPZ",
-        "sourceKind": "file",
-        "totalSplats": 177132,
-        "shDegree": 3,
-        "lodMode": "none"
-      },
-      "firstLightMs": 496,
-      "readyMs": 496,
-      "activeSplats": 177132,
-      "drawingBuffer": {
-        "width": 2880,
-        "height": 1800,
-        "pixelRatio": 2
-      },
-      "clip": {
-        "near": 0.7594879145212589,
-        "far": 6.075903316170071
-      },
-      "pose": {
-        "target": [
-          -0.067626953125,
-          0.09814453125,
-          -0.0897216796875
-        ],
-        "yaw": 0.31844495787183325,
-        "pitch": 0.42,
-        "distance": 3.005185897698594
-      },
-      "error": null,
-      "textures": {
-        "beforeSwap": 7,
-        "afterSwap": 12
-      },
-      "texturesLoaded": 12,
-      "interaction": {
-        "framesRendered": 285,
-        "renderedFps": 57.8,
-        "intervalAvgMs": 16.67,
-        "intervalP95Ms": 16.7,
-        "longTasks": 0,
-        "longTaskMs": 0,
-        "longTaskMaxMs": 0,
-        "activeSplats": 177132,
+      "qualityQuality": {
+        "framesRendered": 302,
+        "renderedFps": 54.6,
+        "intervalAvgMs": 17.78,
+        "intervalP95Ms": 16.8,
+        "longTasks": 2,
+        "longTaskMaxMs": 93,
+        "triangles": 1357306,
+        "drawingBuffer": "2880×1800",
         "cameraMoved": true
+      },
+      "measurement": {
+        "label": "353.75 m",
+        "metres": 353.75133892615366
       }
     },
-    "rad": {
-      "phase": "refining",
-      "wallMs": 3488,
+    "ifc2": {
+      "phase": "ready",
+      "wallMs": 882,
       "info": {
-        "id": "mw6itcue-f9gpd",
-        "name": "hobbiton-lod.rad",
-        "sizeBytes": 645971032,
-        "format": "rad",
-        "formatLabel": "RAD",
-        "sourceKind": "url",
-        "totalSplats": 35046917,
-        "shDegree": 0,
-        "lodMode": "paged"
+        "id": "mwxlizyr-uc021",
+        "name": "infra-bridge-ifc4x3.ifc",
+        "sizeBytes": 1739554,
+        "format": "ifc",
+        "formatLabel": "IFC",
+        "sourceKind": "file",
+        "schema": "IFC4X3_ADD2",
+        "elementCount": 48,
+        "storeys": 0,
+        "categories": 10,
+        "conversionMs": 463.40000000596046,
+        "prebuilt": false
       },
-      "firstLightMs": 4535,
-      "readyMs": null,
-      "activeSplats": 49170,
+      "conversionMs": 463,
+      "firstLightMs": 790,
+      "triangles": 13240,
       "drawingBuffer": {
-        "width": 2880,
-        "height": 1800,
-        "pixelRatio": 2
+        "width": 2160,
+        "height": 1350,
+        "pixelRatio": 1.5
       },
       "clip": {
         "near": 1,
-        "far": 194.80708123363098
+        "far": 158.63782302361614
       },
       "pose": {
         "target": [
-          -11.08050537109375,
-          6.842945396900177,
-          -11.765459060668945
+          10.468074999999999,
+          -4.887308125038678,
+          7.6426862004407194
         ],
-        "yaw": 0.32367320924205084,
+        "yaw": 0.2154866776461628,
         "pitch": 0.42,
-        "distance": 96.51587310484986
+        "distance": 79.31891151180807
       },
+      "phases": [
+        "reading",
+        "converting",
+        "loading-fragments",
+        "first-light",
+        "ready"
+      ],
+      "conversionSteps": 4,
       "error": null,
-      "after6s": {
-        "fps": 11,
-        "frameIntervalMs": 16.666666666666668,
-        "frameIntervalP95Ms": 16.700000000000728,
-        "cpuRenderMs": 0.8833333323399226,
-        "activeSplats": 332629,
-        "drawingBuffer": {
-          "width": 2880,
-          "height": 1800,
-          "pixelRatio": 2
-        },
-        "resolutionScale": 1,
-        "budgetScale": 1,
-        "splatBudget": 1600000,
-        "idle": false,
-        "textures": 11,
-        "geometries": 2,
-        "jsHeapMB": 575.5801115036011,
-        "totalFramesRendered": 364
-      },
       "interaction": {
-        "framesRendered": 395,
-        "renderedFps": 53.6,
-        "intervalAvgMs": 17.78,
-        "intervalP95Ms": 16.8,
-        "longTasks": 6,
-        "longTaskMs": 366,
-        "longTaskMaxMs": 86,
-        "activeSplats": 754102,
+        "framesRendered": 279,
+        "renderedFps": 59.6,
+        "intervalAvgMs": 16.67,
+        "intervalP95Ms": 16.7,
+        "longTasks": 0,
+        "longTaskMaxMs": 0,
+        "triangles": 1798,
+        "drawingBuffer": "2160×1350",
         "cameraMoved": true
-      },
-      "finalPhase": "refining",
-      "activeAfterWait": 1503381
+      }
     }
   },
-  "texturesClosedAfterFirstScene": 7,
-  "texturesBaseline": 3,
-  "texturesCycle": [
-    8,
-    8,
-    8
+  "leakCycle": [
+    "0t/0g",
+    "0t/0g",
+    "0t/0g"
   ],
-  "texturesAfterClose": 8,
-  "pageErrors": []
+  "pageErrors": [],
+  "gpu": "ANGLE (Intel, Vulkan 1.3.255 (Intel(R) UHD Graphics (CML GT2) (0x00009BC4)), Intel open-source Mesa driver)"
 }

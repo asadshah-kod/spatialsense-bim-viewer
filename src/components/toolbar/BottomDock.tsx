@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 
-import { BACKGROUNDS, type SplatStudioEngine } from '../../engine/spark/SplatStudioEngine';
+import { BACKGROUNDS, type BimViewerEngine } from '../../engine/fragments/BimViewerEngine';
 import { QUALITY_LEVELS } from '../../engine/rendering/quality';
 import { useFrameStats } from '../../hooks/useEngine';
 import type { BackgroundId, NavTool, QualityLevel } from '../../types/scene';
@@ -10,7 +10,7 @@ import { PRO_TOOLS, type ProTool } from '../viewer/GrowthPanels';
 const QUALITY_LABEL: Record<QualityLevel, string> = { performance: 'Performance', balanced: 'Balanced', quality: 'Quality', ultra: 'Ultra' };
 
 interface Props {
-  engine: SplatStudioEngine | null;
+  engine: BimViewerEngine | null;
   quality: QualityLevel;
   background: BackgroundId;
   inspectorOpen: boolean;
@@ -29,9 +29,13 @@ interface Props {
   onFit: () => void;
   onFocus: () => void;
   onReset: () => void;
+  measuring: boolean;
+  measurementCount: number;
+  onMeasure: () => void;
+  onClearMeasurements: () => void;
 }
 
-export function BottomDock({ engine, quality, background, inspectorOpen, onQuality, onBackground, onToggleInspector, proTool, onProTool, captureEnabled, watermark, onToggleWatermark, onCapture, tool, interactive, onTool, onFit, onFocus, onReset }: Props) {
+export function BottomDock({ engine, quality, background, inspectorOpen, onQuality, onBackground, onToggleInspector, proTool, onProTool, captureEnabled, watermark, onToggleWatermark, onCapture, tool, interactive, onTool, onFit, onFocus, onReset, measuring, measurementCount, onMeasure, onClearMeasurements }: Props) {
   const [menu, setMenu] = useState<'pro' | 'more' | null>(null);
   const toggle = (m: 'pro' | 'more') => setMenu((cur) => (cur === m ? null : m));
   useEffect(() => {
@@ -69,6 +73,36 @@ export function BottomDock({ engine, quality, background, inspectorOpen, onQuali
       )}
       {menu === 'more' && (
         <div className="more-pop glass" role="menu" aria-label="View options">
+          <h4>Measure</h4>
+          <button
+            className="item"
+            role="menuitemcheckbox"
+            aria-checked={measuring}
+            disabled={!interactive}
+            onClick={() => {
+              setMenu(null);
+              onMeasure();
+            }}
+            style={{ width: '100%' }}
+            data-testid="measure-distance"
+          >
+            <Icon name="ruler" /> {measuring ? 'Stop measuring' : 'Distance'} <kbd style={{ marginLeft: 'auto' }}>M</kbd>
+          </button>
+          {measurementCount > 0 && (
+            <button
+              className="item"
+              role="menuitem"
+              onClick={() => {
+                setMenu(null);
+                onClearMeasurements();
+              }}
+              style={{ width: '100%' }}
+              data-testid="measure-clear"
+            >
+              <Icon name="close" /> Clear {measurementCount === 1 ? 'measurement' : `all ${measurementCount} measurements`}
+            </button>
+          )}
+          <div className="sep" />
           <h4>Background</h4>
           <div className="swatches" role="radiogroup" aria-label="Background">
             {(Object.keys(BACKGROUNDS) as BackgroundId[]).map((id) => (
@@ -112,7 +146,7 @@ export function BottomDock({ engine, quality, background, inspectorOpen, onQuali
             }}
             style={{ width: '100%' }}
           >
-            <Icon name="cube" /> Scene info
+            <Icon name="cube" /> Model info
           </button>
         </div>
       )}
@@ -126,7 +160,7 @@ export function BottomDock({ engine, quality, background, inspectorOpen, onQuali
           </button>
         </div>
         <div className="group" aria-label="Framing">
-          <button className="icon-btn" disabled={!interactive} onClick={onFit} data-tip="Fit scene  F" data-tip-pos="top" aria-label="Fit scene">
+          <button className="icon-btn" disabled={!interactive} onClick={onFit} data-tip="Fit model  F" data-tip-pos="top" aria-label="Fit model">
             <Icon name="fit" />
           </button>
           <button className="icon-btn" disabled={!interactive} onClick={onFocus} data-tip="Focus centre  C · or double-click" data-tip-pos="top" aria-label="Focus centre">
@@ -145,7 +179,7 @@ export function BottomDock({ engine, quality, background, inspectorOpen, onQuali
         <button className="icon-btn" disabled={!captureEnabled} onClick={onCapture} data-tip={watermark ? 'Save image (with SpatialSense mark)' : 'Save image'} data-tip-pos="top" aria-label="Save image" data-testid="capture-button">
           <Icon name="camera" />
         </button>
-        <button className="icon-btn" aria-pressed={menu === 'pro' || !!proTool} aria-haspopup="menu" onClick={() => toggle('pro')} data-tip="Share, compare, BIM, measure" data-tip-pos="top" aria-label="SpatialSense tools" data-testid="pro-menu">
+        <button className="icon-btn" aria-pressed={menu === 'pro' || !!proTool} aria-haspopup="menu" onClick={() => toggle('pro')} data-tip="Model tree, sections, selection…" data-tip-pos="top" aria-label="SpatialSense tools" data-testid="pro-menu">
           <Icon name="sparkle" />
         </button>
         <button className="icon-btn" aria-pressed={menu === 'more'} aria-haspopup="menu" onClick={() => toggle('more')} data-tip="View options" data-tip-pos="top" aria-label="View options" data-testid="more-menu">
@@ -158,7 +192,7 @@ export function BottomDock({ engine, quality, background, inspectorOpen, onQuali
 }
 
 /** Isolated so only this tiny element re-renders at 2 Hz. */
-function FpsReadout({ engine }: { engine: SplatStudioEngine | null }) {
+function FpsReadout({ engine }: { engine: BimViewerEngine | null }) {
   const s = useFrameStats(engine, 500);
   const idle = s?.idle ?? true;
   return (

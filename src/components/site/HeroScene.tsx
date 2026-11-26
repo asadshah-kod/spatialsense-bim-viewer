@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 import type { Sample } from '../../content/samples';
-import { SplatStudioEngine } from '../../engine/spark/SplatStudioEngine';
+import { BimViewerEngine } from '../../engine/fragments/BimViewerEngine';
 
 /** Breathing room between the subject and the text above / actions below, px. */
 const BAND_GAP = 20;
@@ -34,20 +34,17 @@ export function offsetWithin(el: HTMLElement, root: HTMLElement): number {
   return y;
 }
 
-/** Load the full scene in the hero only when it's small; otherwise stream its preview. */
-const HERO_MAX_BYTES = 20 * 1024 * 1024;
-
 /**
- * The hero subject: a live, slowly turning splat (drag to look around) over a real poster
- * render of the same scene. Wheel and keys stay with the page; paused off-screen. Phones,
+ * The hero subject: a live, slowly turning IFC model (drag to turn it) over a real poster
+ * render of the same model. Wheel and keys stay with the page; paused off-screen. Phones,
  * reduced motion and data-saver get the poster only.
  */
 export function HeroScene({ sample, onLive, onModeKnown }: { sample: Sample; onLive?: (live: boolean) => void; onModeKnown?: (liveEnabled: boolean) => void }) {
   const host = useRef<HTMLDivElement>(null);
-  const engineRef = useRef<SplatStudioEngine | null>(null);
+  const engineRef = useRef<BimViewerEngine | null>(null);
   const [live, setLive] = useState(false);
   const [band, setBand] = useState<[number, number] | null>(null);
-  const source = sample.preview ?? ((sample.source.sizeBytes ?? Infinity) <= HERO_MAX_BYTES ? sample.source : null);
+  const source = sample.source;
   const [enabled] = useState(() => {
     const coarse = window.matchMedia('(pointer: coarse)').matches || window.innerWidth < 760;
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -59,20 +56,20 @@ export function HeroScene({ sample, onLive, onModeKnown }: { sample: Sample; onL
 
   useEffect(() => {
     if (!enabled || !host.current || !source) return;
-    const engine = new SplatStudioEngine(host.current, { mode: 'showcase' });
+    const engine = new BimViewerEngine(host.current, { mode: 'showcase' });
     engineRef.current = engine;
     const b = measureBand(host.current);
     if (b) engine.setFrameBand(b[0], b[1]);
     engine.setQuality('quality');
     const off = engine.on('load', ({ load }) => {
-      const isLive = load.phase === 'refining' || load.phase === 'ready';
+      const isLive = load.phase === 'ready';
       setLive(isLive);
       onLive?.(isLive);
     });
-    void engine.loadScene(source, { upright: sample.upright ?? true });
+    void engine.loadScene(source);
     const io = new IntersectionObserver(([e]) => engine.setPaused(!e!.isIntersecting), { threshold: 0.01 });
     io.observe(host.current);
-    if (import.meta.env.DEV) (window as unknown as { __heroEngine?: SplatStudioEngine }).__heroEngine = engine;
+    if (import.meta.env.DEV) (window as unknown as { __heroEngine?: BimViewerEngine }).__heroEngine = engine;
     return () => {
       io.disconnect();
       off();
@@ -105,7 +102,7 @@ export function HeroScene({ sample, onLive, onModeKnown }: { sample: Sample; onL
 
   return (
     <>
-      <div ref={host} className={`hero3-stage${live ? ' live' : ''}`} aria-label={`Interactive 3D scene: ${sample.title}. Drag to look around.`} data-testid="hero-scene" />
+      <div ref={host} className={`hero3-stage${live ? ' live' : ''}`} aria-label={`Interactive 3D model: ${sample.title}. Drag to turn it.`} data-testid="hero-scene" />
       <img className={`hero3-poster${live ? ' gone' : ''}${band ? ' banded' : ''}${enabled ? '' : ' still'}`} style={posterStyle} src={sample.poster} alt="" aria-hidden="true" {...{ fetchpriority: 'high' }} />
     </>
   );

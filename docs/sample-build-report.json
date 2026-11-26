@@ -1,0 +1,287 @@
+{
+  "generatedAt": "2026-11-26T13:14:47.973Z",
+  "node": "v24.16.0",
+  "versions": {
+    "fragments": "3.3.7",
+    "webIfc": "0.0.77",
+    "three": "0.180.0"
+  },
+  "samples": [
+    {
+      "id": "tall-building",
+      "schema": "IFC2X3",
+      "sourceBytes": 616509,
+      "fragmentBytes": 96932,
+      "conversionMs": 304,
+      "elementCount": 58,
+      "storeys": 5,
+      "classes": {
+        "IFCDOOR": 5,
+        "IFCSLAB": 5,
+        "IFCWINDOW": 21,
+        "IFCWALLSTANDARDCASE": 24,
+        "IFCSPACE": 3
+      }
+    },
+    {
+      "id": "advanced-project",
+      "schema": "IFC2X3",
+      "sourceBytes": 44337371,
+      "fragmentBytes": 3467494,
+      "conversionMs": 7061,
+      "elementCount": 1775,
+      "storeys": 10,
+      "classes": {
+        "IFCFURNISHINGELEMENT": 407,
+        "IFCDOOR": 126,
+        "IFCMEMBER": 83,
+        "IFCBUILDINGELEMENTPROXY": 358,
+        "IFCSLAB": 43,
+        "IFCFLOWTERMINAL": 49,
+        "IFCRAILING": 19,
+        "IFCWALL": 9,
+        "IFCRAMPFLIGHT": 2,
+        "IFCWINDOW": 263,
+        "IFCWALLSTANDARDCASE": 381,
+        "IFCSPACE": 8,
+        "IFCSITE": 18,
+        "IFCSTAIRFLIGHT": 9
+      }
+    },
+    {
+      "id": "infra-bridge",
+      "schema": "IFC4",
+      "sourceBytes": 1742591,
+      "fragmentBytes": 50474,
+      "conversionMs": 133,
+      "elementCount": 48,
+      "storeys": 0,
+      "classes": {
+        "IFCBEAM": 8,
+        "IFCCOLUMN": 7,
+        "IFCFOOTING": 7,
+        "IFCMEMBER": 8,
+        "IFCBUILDINGELEMENTPROXY": 9,
+        "IFCSLAB": 3,
+        "IFCRAILING": 2,
+        "IFCWALL": 4
+      }
+    },
+    {
+      "id": "large-building",
+      "schema": "IFC2X3",
+      "sourceBytes": 1292595,
+      "fragmentBytes": 189368,
+      "conversionMs": 321,
+      "elementCount": 122,
+      "storeys": 2,
+      "classes": {
+        "IFCFURNISHINGELEMENT": 14,
+        "IFCDOOR": 18,
+        "IFCBUILDINGELEMENTPROXY": 13,
+        "IFCSLAB": 4,
+        "IFCCOVERING": 5,
+        "IFCWINDOW": 42,
+        "IFCWALLSTANDARDCASE": 18,
+        "IFCSPACE": 8
+      }
+    },
+    {
+      "id": "basic-house",
+      "schema": "IFC2X3",
+      "sourceBytes": 52702577,
+      "fragmentBytes": 3756921,
+      "conversionMs": 4011,
+      "elementCount": 126,
+      "storeys": 2,
+      "classes": {
+        "IFCFURNISHINGELEMENT": 71,
+        "IFCDOOR": 8,
+        "IFCBUILDINGELEMENTPROXY": 4,
+        "IFCSLAB": 3,
+        "IFCFLOWTERMINAL": 7,
+        "IFCWINDOW": 19,
+        "IFCWALLSTANDARDCASE": 13,
+        "IFCSITE": 1
+      }
+    },
+    {
+      "id": "building-architecture",
+      "schema": "IFC4",
+      "sourceBytes": 142325,
+      "fragmentBytes": 15045,
+      "conversionMs": 70,
+      "elementCount": 13,
+      "storeys": 1,
+      "classes": {
+        "IFCBUILDINGELEMENTPROXY": 3,
+        "IFCFURNITURE": 1,
+        "IFCSLAB": 3,
+        "IFCWALL": 4,
+        "IFCSPACE": 2
+      }
+    },
+    {
+      "id": "infra-landscaping",
+      "schema": "IFC4",
+      "sourceBytes": 2349038,
+      "fragmentBytes": 111963,
+      "conversionMs": 267,
+      "elementCount": 101,
+      "storeys": 0,
+      "classes": {
+        "IFCMEMBER": 10,
+        "IFCBUILDINGELEMENTPROXY": 15,
+        "IFCGEOGRAPHICELEMENT": 76
+      }
+    },
+    {
+      "id": "building-structural",
+      "schema": "IFC4",
+      "sourceBytes": 185185,
+      "fragmentBytes": 16996,
+      "conversionMs": 63,
+      "elementCount": 16,
+      "storeys": 1,
+      "classes": {
+        "IFCBEAM": 6,
+        "IFCFOOTING": 1,
+        "IFCBUILDINGELEMENTPROXY": 2,
+        "IFCDISCRETEACCESSORY": 2,
+        "IFCWALL": 4,
+        "IFCCHIMNEY": 1
+      }
+    },
+    {
+      "id": "many-simple-walls",
+      "schema": "IFC2X3",
+      "sourceBytes": 584056,
+      "fragmentBytes": 65469,
+      "conversionMs": 152,
+      "elementCount": 20,
+      "storeys": 1,
+      "classes": {
+        "IFCDOOR": 14,
+        "IFCBUILDINGELEMENTPROXY": 3,
+        "IFCWALLSTANDARDCASE": 3
+      }
+    },
+    {
+      "id": "infra-bridge-ifc4x3",
+      "schema": "IFC4X3_ADD2",
+      "sourceBytes": 1739554,
+      "fragmentBytes": 49735,
+      "conversionMs": 126,
+      "elementCount": 48,
+      "storeys": 0,
+      "classes": {
+        "IFCSIGN": 4,
+        "IFCBEAM": 8,
+        "IFCCOLUMN": 7,
+        "IFCFOOTING": 7,
+        "IFCMEMBER": 8,
+        "IFCBUILDINGELEMENTPROXY": 1,
+        "IFCSLAB": 3,
+        "IFCRAILING": 2,
+        "IFCWALL": 4,
+        "IFCEARTHWORKSFILL": 4
+      }
+    },
+    {
+      "id": "building-landscaping",
+      "schema": "IFC4",
+      "sourceBytes": 1074044,
+      "fragmentBytes": 60086,
+      "conversionMs": 111,
+      "elementCount": 6,
+      "storeys": 0,
+      "classes": {
+        "IFCBUILDINGELEMENTPROXY": 2,
+        "IFCGEOGRAPHICELEMENT": 4
+      }
+    },
+    {
+      "id": "infra-road",
+      "schema": "IFC4",
+      "sourceBytes": 277133,
+      "fragmentBytes": 25153,
+      "conversionMs": 77,
+      "elementCount": 65,
+      "storeys": 0,
+      "classes": {
+        "IFCBUILDINGELEMENTPROXY": 1,
+        "IFCSLAB": 32,
+        "IFCSURFACEFEATURE": 20,
+        "IFCELEMENTASSEMBLY": 12
+      }
+    },
+    {
+      "id": "simple-wall",
+      "schema": "IFC2X3",
+      "sourceBytes": 39818,
+      "fragmentBytes": 12712,
+      "conversionMs": 41,
+      "elementCount": 2,
+      "storeys": 1,
+      "classes": {
+        "IFCDOOR": 1,
+        "IFCWALLSTANDARDCASE": 1
+      }
+    },
+    {
+      "id": "infra-rail",
+      "schema": "IFC4",
+      "sourceBytes": 162605,
+      "fragmentBytes": 17998,
+      "conversionMs": 64,
+      "elementCount": 73,
+      "storeys": 0,
+      "classes": {
+        "IFCBUILDINGELEMENTPROXY": 73
+      }
+    },
+    {
+      "id": "infra-plumbing",
+      "schema": "IFC4",
+      "sourceBytes": 350757,
+      "fragmentBytes": 16111,
+      "conversionMs": 82,
+      "elementCount": 27,
+      "storeys": 0,
+      "classes": {
+        "IFCDISTRIBUTIONCHAMBERELEMENT": 2,
+        "IFCBUILDINGELEMENTPROXY": 1,
+        "IFCPIPESEGMENT": 24
+      }
+    },
+    {
+      "id": "building-hvac",
+      "schema": "IFC4",
+      "sourceBytes": 111375,
+      "fragmentBytes": 10741,
+      "conversionMs": 48,
+      "elementCount": 5,
+      "storeys": 1,
+      "classes": {
+        "IFCBUILDINGELEMENTPROXY": 2,
+        "IFCAIRTERMINAL": 2,
+        "IFCDUCTSEGMENT": 1
+      }
+    },
+    {
+      "id": "infra-electrical",
+      "schema": "IFC4",
+      "sourceBytes": 120095,
+      "fragmentBytes": 11484,
+      "conversionMs": 54,
+      "elementCount": 4,
+      "storeys": 0,
+      "classes": {
+        "IFCFOOTING": 1,
+        "IFCBUILDINGELEMENTPROXY": 1,
+        "IFCDISCRETEACCESSORY": 1,
+        "IFCELECTRICAPPLIANCE": 1
+      }
+    }
+  ]
+}

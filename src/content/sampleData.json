@@ -1,0 +1,430 @@
+[
+  {
+    "id": "tall-building",
+    "title": "Tall Building",
+    "description": "A narrow building over five storey levels, with 24 walls, 21 windows, 5 doors, 5 slabs and 3 rooms.",
+    "categories": [
+      "architecture"
+    ],
+    "originalName": "TallBuilding.ifc",
+    "originalUrl": "https://raw.githubusercontent.com/andrewisen/bim-whale-ifc-samples/595fa90e3af7120d004fcb37a79d8657f1d1c9c2/TallBuilding/IFC/TallBuilding.ifc",
+    "downloadUrl": "/samples/ifc/tall-building.ifc",
+    "sizeBytes": 616509,
+    "schema": "IFC2X3",
+    "elementCount": 58,
+    "storeys": 5,
+    "categoriesCount": 5,
+    "conversionMs": 304,
+    "fragmentBytes": 96932,
+    "credit": {
+      "author": "André Wisén",
+      "sourceUrl": "https://github.com/andrewisen/bim-whale-ifc-samples/blob/595fa90e3af7120d004fcb37a79d8657f1d1c9c2/TallBuilding/IFC/TallBuilding.ifc",
+      "license": "MIT",
+      "licenseUrl": "https://github.com/andrewisen/bim-whale-ifc-samples/blob/595fa90e3af7120d004fcb37a79d8657f1d1c9c2/LICENSE"
+    },
+    "sha256": "9f180a7148bb7bcf43dd80800068553f1c8b189ebe0dc84b6c498061832960d1"
+  },
+  {
+    "id": "advanced-project",
+    "title": "Advanced Project",
+    "description": "A project with ten storey levels and surrounding blocks on its site: 390 walls, 263 windows, 126 doors, 407 furnishings, stairs and ramps. The original IFC is 44 MB.",
+    "categories": [
+      "architecture"
+    ],
+    "originalName": "AdvancedProject.ifc",
+    "originalUrl": "https://raw.githubusercontent.com/andrewisen/bim-whale-ifc-samples/595fa90e3af7120d004fcb37a79d8657f1d1c9c2/AdvancedProject/IFC/AdvancedProject.ifc",
+    "downloadUrl": "https://raw.githubusercontent.com/andrewisen/bim-whale-ifc-samples/595fa90e3af7120d004fcb37a79d8657f1d1c9c2/AdvancedProject/IFC/AdvancedProject.ifc",
+    "sizeBytes": 44337371,
+    "schema": "IFC2X3",
+    "elementCount": 1775,
+    "storeys": 10,
+    "categoriesCount": 14,
+    "conversionMs": 7061,
+    "fragmentBytes": 3467494,
+    "credit": {
+      "author": "André Wisén",
+      "sourceUrl": "https://github.com/andrewisen/bim-whale-ifc-samples/blob/595fa90e3af7120d004fcb37a79d8657f1d1c9c2/AdvancedProject/IFC/AdvancedProject.ifc",
+      "license": "MIT",
+      "licenseUrl": "https://github.com/andrewisen/bim-whale-ifc-samples/blob/595fa90e3af7120d004fcb37a79d8657f1d1c9c2/LICENSE"
+    },
+    "sha256": "86b068a7ca6947e398c1daaa8bede9d31048c3990adc308429faeb56ee01db94"
+  },
+  {
+    "id": "infra-bridge",
+    "title": "Bridge",
+    "description": "A road bridge from buildingSMART's Simple-Scene set: footings, columns, beams, deck slabs, railings and abutment walls.",
+    "categories": [
+      "infrastructure",
+      "structure"
+    ],
+    "originalName": "Infra-Bridge.ifc",
+    "originalUrl": "https://raw.githubusercontent.com/buildingSMART/Certification-datasets/5030f652e85d3e679b392fcb38bfa3328d6d9f79/IFC%204.0.2.1%20%28IFC%204%20ADD2%20TC1%29/Simple-Scene/Infra-Bridge.ifc",
+    "downloadUrl": "/samples/ifc/infra-bridge.ifc",
+    "sizeBytes": 1742591,
+    "schema": "IFC4",
+    "elementCount": 48,
+    "storeys": 0,
+    "categoriesCount": 8,
+    "conversionMs": 133,
+    "fragmentBytes": 50474,
+    "credit": {
+      "author": "buildingSMART International Ltd.",
+      "sourceUrl": "https://github.com/buildingSMART/Certification-datasets/blob/5030f652e85d3e679b392fcb38bfa3328d6d9f79/IFC%204.0.2.1%20%28IFC%204%20ADD2%20TC1%29/Simple-Scene/Infra-Bridge.ifc",
+      "license": "CC BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
+    },
+    "sha256": "6012bb5e0c33d9923d08fd04e561f0c2d897674a8f3066808494addcadae1276"
+  },
+  {
+    "id": "large-building",
+    "title": "Large Building",
+    "description": "Two two-storey buildings with walls, doors, windows, slabs, furniture, rooms and trees.",
+    "categories": [
+      "architecture"
+    ],
+    "originalName": "LargeBuilding.ifc",
+    "originalUrl": "https://raw.githubusercontent.com/andrewisen/bim-whale-ifc-samples/595fa90e3af7120d004fcb37a79d8657f1d1c9c2/LargeBuilding/IFC/LargeBuilding.ifc",
+    "downloadUrl": "/samples/ifc/large-building.ifc",
+    "sizeBytes": 1292595,
+    "schema": "IFC2X3",
+    "elementCount": 122,
+    "storeys": 2,
+    "categoriesCount": 8,
+    "conversionMs": 321,
+    "fragmentBytes": 189368,
+    "credit": {
+      "author": "André Wisén",
+      "sourceUrl": "https://github.com/andrewisen/bim-whale-ifc-samples/blob/595fa90e3af7120d004fcb37a79d8657f1d1c9c2/LargeBuilding/IFC/LargeBuilding.ifc",
+      "license": "MIT",
+      "licenseUrl": "https://github.com/andrewisen/bim-whale-ifc-samples/blob/595fa90e3af7120d004fcb37a79d8657f1d1c9c2/LICENSE"
+    },
+    "sha256": "102f8123f85eae5e237d7f6a9dcbc364bd5f1c0cfb94b40a7eeb2d7eac9bb725"
+  },
+  {
+    "id": "basic-house",
+    "title": "Basic House",
+    "description": "A house over two storey levels on its site: 13 walls, 19 windows, 8 doors and 71 furnishings. The original IFC is 53 MB.",
+    "categories": [
+      "architecture"
+    ],
+    "originalName": "BasicHouse.ifc",
+    "originalUrl": "https://raw.githubusercontent.com/andrewisen/bim-whale-ifc-samples/595fa90e3af7120d004fcb37a79d8657f1d1c9c2/BasicHouse/IFC/BasicHouse.ifc",
+    "downloadUrl": "https://raw.githubusercontent.com/andrewisen/bim-whale-ifc-samples/595fa90e3af7120d004fcb37a79d8657f1d1c9c2/BasicHouse/IFC/BasicHouse.ifc",
+    "sizeBytes": 52702577,
+    "schema": "IFC2X3",
+    "elementCount": 126,
+    "storeys": 2,
+    "categoriesCount": 8,
+    "conversionMs": 4011,
+    "fragmentBytes": 3756921,
+    "credit": {
+      "author": "André Wisén",
+      "sourceUrl": "https://github.com/andrewisen/bim-whale-ifc-samples/blob/595fa90e3af7120d004fcb37a79d8657f1d1c9c2/BasicHouse/IFC/BasicHouse.ifc",
+      "license": "MIT",
+      "licenseUrl": "https://github.com/andrewisen/bim-whale-ifc-samples/blob/595fa90e3af7120d004fcb37a79d8657f1d1c9c2/LICENSE"
+    },
+    "sha256": "540d75a15923ce7ef7821ee7a744298b99a6b8cdeb9afc92a1a6723b3ea2c923"
+  },
+  {
+    "id": "building-architecture",
+    "title": "House · architecture",
+    "description": "The architectural model of buildingSMART's Simple-Scene house: walls, floor and roof slabs, furniture and two rooms.",
+    "categories": [
+      "architecture"
+    ],
+    "originalName": "Building-Architecture.ifc",
+    "originalUrl": "https://raw.githubusercontent.com/buildingSMART/Certification-datasets/5030f652e85d3e679b392fcb38bfa3328d6d9f79/IFC%204.0.2.1%20%28IFC%204%20ADD2%20TC1%29/Simple-Scene/Building-Architecture.ifc",
+    "downloadUrl": "/samples/ifc/building-architecture.ifc",
+    "sizeBytes": 142325,
+    "schema": "IFC4",
+    "elementCount": 13,
+    "storeys": 1,
+    "categoriesCount": 5,
+    "conversionMs": 70,
+    "fragmentBytes": 15045,
+    "credit": {
+      "author": "buildingSMART International Ltd.",
+      "sourceUrl": "https://github.com/buildingSMART/Certification-datasets/blob/5030f652e85d3e679b392fcb38bfa3328d6d9f79/IFC%204.0.2.1%20%28IFC%204%20ADD2%20TC1%29/Simple-Scene/Building-Architecture.ifc",
+      "license": "CC BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
+    },
+    "sha256": "8790a1e193e82b8e7e7f337ec2633cd40f2120590317a1443503a25b079e2e80"
+  },
+  {
+    "id": "infra-landscaping",
+    "title": "Landscape",
+    "description": "Terrain and planting in 76 geographic elements, with 10 timber members.",
+    "categories": [
+      "landscape"
+    ],
+    "originalName": "Infra-Landscaping.ifc",
+    "originalUrl": "https://raw.githubusercontent.com/buildingSMART/Certification-datasets/5030f652e85d3e679b392fcb38bfa3328d6d9f79/IFC%204.0.2.1%20%28IFC%204%20ADD2%20TC1%29/Simple-Scene/Infra-Landscaping.ifc",
+    "downloadUrl": "/samples/ifc/infra-landscaping.ifc",
+    "sizeBytes": 2349038,
+    "schema": "IFC4",
+    "elementCount": 101,
+    "storeys": 0,
+    "categoriesCount": 3,
+    "conversionMs": 267,
+    "fragmentBytes": 111963,
+    "credit": {
+      "author": "buildingSMART International Ltd.",
+      "sourceUrl": "https://github.com/buildingSMART/Certification-datasets/blob/5030f652e85d3e679b392fcb38bfa3328d6d9f79/IFC%204.0.2.1%20%28IFC%204%20ADD2%20TC1%29/Simple-Scene/Infra-Landscaping.ifc",
+      "license": "CC BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
+    },
+    "sha256": "aefdccddd57d9c73d7395b0caaface371e548b4dad08cca4f415b3e1c291396b"
+  },
+  {
+    "id": "building-structural",
+    "title": "House · structure",
+    "description": "The structural model of the same house: walls, roof beams, a footing and a chimney.",
+    "categories": [
+      "structure"
+    ],
+    "originalName": "Building-Structural.ifc",
+    "originalUrl": "https://raw.githubusercontent.com/buildingSMART/Certification-datasets/5030f652e85d3e679b392fcb38bfa3328d6d9f79/IFC%204.0.2.1%20%28IFC%204%20ADD2%20TC1%29/Simple-Scene/Building-Structural.ifc",
+    "downloadUrl": "/samples/ifc/building-structural.ifc",
+    "sizeBytes": 185185,
+    "schema": "IFC4",
+    "elementCount": 16,
+    "storeys": 1,
+    "categoriesCount": 6,
+    "conversionMs": 63,
+    "fragmentBytes": 16996,
+    "credit": {
+      "author": "buildingSMART International Ltd.",
+      "sourceUrl": "https://github.com/buildingSMART/Certification-datasets/blob/5030f652e85d3e679b392fcb38bfa3328d6d9f79/IFC%204.0.2.1%20%28IFC%204%20ADD2%20TC1%29/Simple-Scene/Building-Structural.ifc",
+      "license": "CC BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
+    },
+    "sha256": "903b5a005901397aa2b235daf6a60f46c099eae286cb01c815abf0a341707432"
+  },
+  {
+    "id": "many-simple-walls",
+    "title": "Many Simple Walls",
+    "description": "Three wall types with fourteen doors, labelled in 3D text: a test file for walls and doors.",
+    "categories": [
+      "components"
+    ],
+    "originalName": "ManySimpleWalls.ifc",
+    "originalUrl": "https://raw.githubusercontent.com/andrewisen/bim-whale-ifc-samples/595fa90e3af7120d004fcb37a79d8657f1d1c9c2/ManySimpleWalls/IFC/ManySimpleWalls.ifc",
+    "downloadUrl": "/samples/ifc/many-simple-walls.ifc",
+    "sizeBytes": 584056,
+    "schema": "IFC2X3",
+    "elementCount": 20,
+    "storeys": 1,
+    "categoriesCount": 3,
+    "conversionMs": 152,
+    "fragmentBytes": 65469,
+    "credit": {
+      "author": "André Wisén",
+      "sourceUrl": "https://github.com/andrewisen/bim-whale-ifc-samples/blob/595fa90e3af7120d004fcb37a79d8657f1d1c9c2/ManySimpleWalls/IFC/ManySimpleWalls.ifc",
+      "license": "MIT",
+      "licenseUrl": "https://github.com/andrewisen/bim-whale-ifc-samples/blob/595fa90e3af7120d004fcb37a79d8657f1d1c9c2/LICENSE"
+    },
+    "sha256": "a5af5b76127e85cd2ec431a9cd3ea6b54cbf4c3ab3a8c1d9b0dd2e01d2b141de"
+  },
+  {
+    "id": "infra-bridge-ifc4x3",
+    "title": "Bridge · IFC4.3",
+    "description": "The same bridge in IFC4.3, which adds infrastructure classes such as earthworks fill and signs.",
+    "categories": [
+      "infrastructure"
+    ],
+    "originalName": "Infra-Bridge.ifc",
+    "originalUrl": "https://raw.githubusercontent.com/buildingSMART/Certification-datasets/5030f652e85d3e679b392fcb38bfa3328d6d9f79/IFC%204.3.2.0%20%28IFC%204.3%20ADD2%29/Simple-Scene/Infra-Bridge.ifc",
+    "downloadUrl": "/samples/ifc/infra-bridge-ifc4x3.ifc",
+    "sizeBytes": 1739554,
+    "schema": "IFC4X3_ADD2",
+    "elementCount": 48,
+    "storeys": 0,
+    "categoriesCount": 10,
+    "conversionMs": 126,
+    "fragmentBytes": 49735,
+    "credit": {
+      "author": "buildingSMART International Ltd.",
+      "sourceUrl": "https://github.com/buildingSMART/Certification-datasets/blob/5030f652e85d3e679b392fcb38bfa3328d6d9f79/IFC%204.3.2.0%20%28IFC%204.3%20ADD2%29/Simple-Scene/Infra-Bridge.ifc",
+      "license": "CC BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
+    },
+    "sha256": "97e84cb93e07bfbedbc1bdc57aef161f4998e09accd77175dd0561af2ab4ffab"
+  },
+  {
+    "id": "building-landscaping",
+    "title": "House · landscaping",
+    "description": "The landscaping model of the same site: terrain and planting.",
+    "categories": [
+      "landscape"
+    ],
+    "originalName": "Building-Landscaping.ifc",
+    "originalUrl": "https://raw.githubusercontent.com/buildingSMART/Certification-datasets/5030f652e85d3e679b392fcb38bfa3328d6d9f79/IFC%204.0.2.1%20%28IFC%204%20ADD2%20TC1%29/Simple-Scene/Building-Landscaping.ifc",
+    "downloadUrl": "/samples/ifc/building-landscaping.ifc",
+    "sizeBytes": 1074044,
+    "schema": "IFC4",
+    "elementCount": 6,
+    "storeys": 0,
+    "categoriesCount": 2,
+    "conversionMs": 111,
+    "fragmentBytes": 60086,
+    "credit": {
+      "author": "buildingSMART International Ltd.",
+      "sourceUrl": "https://github.com/buildingSMART/Certification-datasets/blob/5030f652e85d3e679b392fcb38bfa3328d6d9f79/IFC%204.0.2.1%20%28IFC%204%20ADD2%20TC1%29/Simple-Scene/Building-Landscaping.ifc",
+      "license": "CC BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
+    },
+    "sha256": "937dc9c0e013b0dbbf56dc0fa0dc435efe16a2234cd364af820d2cf1deaa3d7f"
+  },
+  {
+    "id": "infra-road",
+    "title": "Road",
+    "description": "A road: pavement layers, surface features such as markings, and element assemblies.",
+    "categories": [
+      "infrastructure"
+    ],
+    "originalName": "Infra-Road.ifc",
+    "originalUrl": "https://raw.githubusercontent.com/buildingSMART/Certification-datasets/5030f652e85d3e679b392fcb38bfa3328d6d9f79/IFC%204.0.2.1%20%28IFC%204%20ADD2%20TC1%29/Simple-Scene/Infra-Road.ifc",
+    "downloadUrl": "/samples/ifc/infra-road.ifc",
+    "sizeBytes": 277133,
+    "schema": "IFC4",
+    "elementCount": 65,
+    "storeys": 0,
+    "categoriesCount": 4,
+    "conversionMs": 77,
+    "fragmentBytes": 25153,
+    "credit": {
+      "author": "buildingSMART International Ltd.",
+      "sourceUrl": "https://github.com/buildingSMART/Certification-datasets/blob/5030f652e85d3e679b392fcb38bfa3328d6d9f79/IFC%204.0.2.1%20%28IFC%204%20ADD2%20TC1%29/Simple-Scene/Infra-Road.ifc",
+      "license": "CC BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
+    },
+    "sha256": "ebc5c85f6da454de08dc63675af242b6572682692682dff1a064a71b6bcd73e8"
+  },
+  {
+    "id": "simple-wall",
+    "title": "Simple Wall",
+    "description": "One wall with one door: the smallest model in the gallery.",
+    "categories": [
+      "components"
+    ],
+    "originalName": "SimpleWall.ifc",
+    "originalUrl": "https://raw.githubusercontent.com/andrewisen/bim-whale-ifc-samples/595fa90e3af7120d004fcb37a79d8657f1d1c9c2/SimpleWall/IFC/SimpleWall.ifc",
+    "downloadUrl": "/samples/ifc/simple-wall.ifc",
+    "sizeBytes": 39818,
+    "schema": "IFC2X3",
+    "elementCount": 2,
+    "storeys": 1,
+    "categoriesCount": 2,
+    "conversionMs": 41,
+    "fragmentBytes": 12712,
+    "credit": {
+      "author": "André Wisén",
+      "sourceUrl": "https://github.com/andrewisen/bim-whale-ifc-samples/blob/595fa90e3af7120d004fcb37a79d8657f1d1c9c2/SimpleWall/IFC/SimpleWall.ifc",
+      "license": "MIT",
+      "licenseUrl": "https://github.com/andrewisen/bim-whale-ifc-samples/blob/595fa90e3af7120d004fcb37a79d8657f1d1c9c2/LICENSE"
+    },
+    "sha256": "a653f7accd6d7e6f9f03a6a9318b5379e5f4c3a9b8b0b2b192996d92fb35a41f"
+  },
+  {
+    "id": "infra-rail",
+    "title": "Rail track",
+    "description": "A rail track, modelled as 73 building element proxies.",
+    "categories": [
+      "infrastructure"
+    ],
+    "originalName": "Infra-Rail.ifc",
+    "originalUrl": "https://raw.githubusercontent.com/buildingSMART/Certification-datasets/5030f652e85d3e679b392fcb38bfa3328d6d9f79/IFC%204.0.2.1%20%28IFC%204%20ADD2%20TC1%29/Simple-Scene/Infra-Rail.ifc",
+    "downloadUrl": "/samples/ifc/infra-rail.ifc",
+    "sizeBytes": 162605,
+    "schema": "IFC4",
+    "elementCount": 73,
+    "storeys": 0,
+    "categoriesCount": 1,
+    "conversionMs": 64,
+    "fragmentBytes": 17998,
+    "credit": {
+      "author": "buildingSMART International Ltd.",
+      "sourceUrl": "https://github.com/buildingSMART/Certification-datasets/blob/5030f652e85d3e679b392fcb38bfa3328d6d9f79/IFC%204.0.2.1%20%28IFC%204%20ADD2%20TC1%29/Simple-Scene/Infra-Rail.ifc",
+      "license": "CC BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
+    },
+    "sha256": "d284d418d19489a4cfecb4134ee1145d1bc3f3ee9148da3919a4e741e3e63ef0"
+  },
+  {
+    "id": "infra-plumbing",
+    "title": "Drainage pipework",
+    "description": "24 pipe segments between two distribution chambers.",
+    "categories": [
+      "infrastructure",
+      "services"
+    ],
+    "originalName": "Infra-Plumbing.ifc",
+    "originalUrl": "https://raw.githubusercontent.com/buildingSMART/Certification-datasets/5030f652e85d3e679b392fcb38bfa3328d6d9f79/IFC%204.0.2.1%20%28IFC%204%20ADD2%20TC1%29/Simple-Scene/Infra-Plumbing.ifc",
+    "downloadUrl": "/samples/ifc/infra-plumbing.ifc",
+    "sizeBytes": 350757,
+    "schema": "IFC4",
+    "elementCount": 27,
+    "storeys": 0,
+    "categoriesCount": 3,
+    "conversionMs": 82,
+    "fragmentBytes": 16111,
+    "credit": {
+      "author": "buildingSMART International Ltd.",
+      "sourceUrl": "https://github.com/buildingSMART/Certification-datasets/blob/5030f652e85d3e679b392fcb38bfa3328d6d9f79/IFC%204.0.2.1%20%28IFC%204%20ADD2%20TC1%29/Simple-Scene/Infra-Plumbing.ifc",
+      "license": "CC BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
+    },
+    "sha256": "f44c401de3bbc1b08d7717807b5add12a1c319f98b42a6c633a69fbcf61d83d1"
+  },
+  {
+    "id": "building-hvac",
+    "title": "House · HVAC",
+    "description": "The ventilation model of the same house: a duct segment and two air terminals.",
+    "categories": [
+      "services"
+    ],
+    "originalName": "Building-Hvac.ifc",
+    "originalUrl": "https://raw.githubusercontent.com/buildingSMART/Certification-datasets/5030f652e85d3e679b392fcb38bfa3328d6d9f79/IFC%204.0.2.1%20%28IFC%204%20ADD2%20TC1%29/Simple-Scene/Building-Hvac.ifc",
+    "downloadUrl": "/samples/ifc/building-hvac.ifc",
+    "sizeBytes": 111375,
+    "schema": "IFC4",
+    "elementCount": 5,
+    "storeys": 1,
+    "categoriesCount": 3,
+    "conversionMs": 48,
+    "fragmentBytes": 10741,
+    "credit": {
+      "author": "buildingSMART International Ltd.",
+      "sourceUrl": "https://github.com/buildingSMART/Certification-datasets/blob/5030f652e85d3e679b392fcb38bfa3328d6d9f79/IFC%204.0.2.1%20%28IFC%204%20ADD2%20TC1%29/Simple-Scene/Building-Hvac.ifc",
+      "license": "CC BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
+    },
+    "sha256": "2c17ecad2b0fbd3335420ee42ba48963b5a395294e86bcdcfc786ee559f9a344"
+  },
+  {
+    "id": "infra-electrical",
+    "title": "Electrical appliance",
+    "description": "An electrical appliance on its footing, with a fixing accessory.",
+    "categories": [
+      "infrastructure",
+      "services"
+    ],
+    "originalName": "Infra-Electrical.ifc",
+    "originalUrl": "https://raw.githubusercontent.com/buildingSMART/Certification-datasets/5030f652e85d3e679b392fcb38bfa3328d6d9f79/IFC%204.0.2.1%20%28IFC%204%20ADD2%20TC1%29/Simple-Scene/Infra-Electrical.ifc",
+    "downloadUrl": "/samples/ifc/infra-electrical.ifc",
+    "sizeBytes": 120095,
+    "schema": "IFC4",
+    "elementCount": 4,
+    "storeys": 0,
+    "categoriesCount": 4,
+    "conversionMs": 54,
+    "fragmentBytes": 11484,
+    "credit": {
+      "author": "buildingSMART International Ltd.",
+      "sourceUrl": "https://github.com/buildingSMART/Certification-datasets/blob/5030f652e85d3e679b392fcb38bfa3328d6d9f79/IFC%204.0.2.1%20%28IFC%204%20ADD2%20TC1%29/Simple-Scene/Infra-Electrical.ifc",
+      "license": "CC BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
+    },
+    "sha256": "18ec714203238bc33ef767306cfcaa8209fcda186a8fe8ad2db7f204bc6b5a49"
+  }
+]

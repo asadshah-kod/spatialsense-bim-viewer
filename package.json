@@ -1,25 +1,31 @@
 {
-  "name": "spatialsense-splat-studio",
+  "name": "spatialsense-bim-viewer",
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "description": "SpatialSense Splat Studio: a local-first Gaussian Splat viewer built on Spark 2.0 + Three.js",
+  "description": "SpatialSense BIM Viewer: a local-first IFC viewer built on That Open Fragments 3.3.7 + Three.js",
   "scripts": {
-    "dev": "vite --host 127.0.0.1",
-    "build": "tsc -b && vite build",
-    "preview": "vite preview --host 127.0.0.1",
+    "dev": "vite --host 127.0.0.1 --port 5200",
+    "build": "tsc -b && vite build && vite-node scripts/prerender.ts",
+    "preview": "vite preview --host 127.0.0.1 --port 5200",
     "typecheck": "tsc -b --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "e2e": "node scripts/e2e.mjs"
+    "e2e": "node scripts/e2e.mjs",
+    "e2e:growth": "node scripts/e2e-growth.mjs",
+    "samples": "node scripts/build-samples.mjs",
+    "posters": "node scripts/posters.mjs",
+    "postinstall": "node scripts/copy-assets.mjs"
   },
   "dependencies": {
-    "@sparkjsdev/spark": "2.0.0",
+    "@thatopen/fragments": "3.3.7",
     "react": "18.3.1",
     "react-dom": "18.3.1",
-    "three": "0.180.0"
+    "three": "0.180.0",
+    "web-ifc": "0.0.77"
   },
   "devDependencies": {
+    "@types/node": "22.15.21",
     "@types/react": "18.3.3",
     "@types/react-dom": "18.3.0",
     "@types/three": "0.180.0",

@@ -6,7 +6,7 @@ import { leadHandoffUrl } from '../../growth/links';
 export const OFFERS = [
   { id: 'walkthrough', title: 'Get a SpatialSense walkthrough', body: 'A 30-minute tour of capture, sharing, BIM overlay and progress tracking.' },
   { id: 'process-sample', title: 'Process a sample of your project', body: 'Send a capture and see it cleaned, streamed and measurable in SpatialSense.' },
-  { id: 'bim-splat', title: 'Explore BIM + Gaussian Splat workflows', body: 'Overlay your model on a real site capture and compare built against designed.' },
+  { id: 'bim-capture', title: 'Explore BIM and site workflows', body: 'Overlay your model on a real site capture and compare built against designed.' },
 ] as const;
 
 const ROLES = [

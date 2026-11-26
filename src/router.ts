@@ -92,8 +92,8 @@ export interface PageMeta {
   image?: string;
 }
 
-/** Per-route document metadata (title, description, canonical, Open Graph). */
-export function applyMeta(meta: PageMeta, path: string): void {
+/** Per-route document metadata (title, description, canonical, Open Graph, Twitter, JSON-LD). */
+export function applyMeta(meta: PageMeta, path: string, origin: string, jsonLd: Record<string, unknown>[] = []): void {
   document.title = meta.title;
   const set = (selector: string, attr: string, name: string, value: string) => {
     let el = document.head.querySelector<HTMLElement>(selector);
@@ -104,13 +104,27 @@ export function applyMeta(meta: PageMeta, path: string): void {
     }
     el.setAttribute(selector.startsWith('link') ? 'href' : 'content', value);
   };
-  const url = location.origin + path;
+  const url = origin + path;
   set('meta[name="description"]', 'name', 'description', meta.description);
   set('link[rel="canonical"]', 'rel', 'canonical', url);
   set('meta[property="og:title"]', 'property', 'og:title', meta.title);
   set('meta[property="og:description"]', 'property', 'og:description', meta.description);
   set('meta[property="og:url"]', 'property', 'og:url', url);
   set('meta[property="og:type"]', 'property', 'og:type', 'website');
-  if (meta.image) set('meta[property="og:image"]', 'property', 'og:image', location.origin + meta.image);
+  set('meta[property="og:site_name"]', 'property', 'og:site_name', 'SpatialSense BIM Viewer');
+  if (meta.image) {
+    set('meta[property="og:image"]', 'property', 'og:image', origin + meta.image);
+    set('meta[name="twitter:image"]', 'name', 'twitter:image', origin + meta.image);
+  }
   set('meta[name="twitter:card"]', 'name', 'twitter:card', 'summary_large_image');
+  set('meta[name="twitter:title"]', 'name', 'twitter:title', meta.title);
+  set('meta[name="twitter:description"]', 'name', 'twitter:description', meta.description);
+  let ld = document.getElementById('route-jsonld');
+  if (!ld) {
+    ld = document.createElement('script');
+    ld.id = 'route-jsonld';
+    ld.setAttribute('type', 'application/ld+json');
+    document.head.appendChild(ld);
+  }
+  ld.textContent = JSON.stringify(jsonLd);
 }

@@ -6,11 +6,11 @@
 export const SPATIALSENSE_SITE = 'https://www.spatialsense.app/';
 export const SPATIALSENSE_FREE_TRIAL = 'https://www.spatialsense.app/free-trial';
 
-export type CtaPlacement = 'hero' | 'workflow' | 'health_report' | 'sample_prompt' | 'pro_tool' | 'lead_form' | 'footer' | 'export';
+export type CtaPlacement = 'nav' | 'hero' | 'workflow' | 'health_report' | 'sample_prompt' | 'pro_tool' | 'lead_form' | 'footer' | 'export';
 
 export function spatialSenseUrl(placement: CtaPlacement, base = SPATIALSENSE_SITE, extra: Record<string, string> = {}): string {
   const url = new URL(base);
-  url.searchParams.set('utm_source', 'splat_studio');
+  url.searchParams.set('utm_source', 'bim_viewer');
   url.searchParams.set('utm_medium', placement);
   url.searchParams.set('utm_campaign', 'free_viewer');
   for (const [k, v] of Object.entries(extra)) if (v) url.searchParams.set(k, v);

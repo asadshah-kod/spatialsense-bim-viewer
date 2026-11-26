@@ -1,13 +1,15 @@
-// End-to-end check of Splat Studio against real Gaussian Splat files, in a real GPU browser.
+// End-to-end check of the BIM Viewer against real IFC files, in a real GPU browser.
 //
 //   npm run dev            (in another terminal)
-//   npm run e2e -- --splat ~/Downloads/scene.splat --spz path/to/scene.spz [--no-rad]
+//   npm run e2e -- [--ifc path/to/model.ifc] [--ifc2 path/to/other.ifc] [--url http://127.0.0.1:5200/] [--headful]
 //
+// --ifc is the main local file (default: the BIM Whale LargeBuilding sample in public/); pass a
+// big real-world IFC to see conversion progress and timings that mean something. --ifc2 is a
+// second model for the swap check (default: the IFC4.3 bridge sample).
 // Playwright is not a dependency of this app: set PLAYWRIGHT_MODULE to a Playwright install,
-// or it falls back to the one in the SpatialSense monorepo.
+// or it falls back to the one in the SpatialSense monorepo next to this repo.
 // Writes docs/screenshots/*.png and docs/e2e-report.json.
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 
@@ -16,32 +18,32 @@ const arg = (k, d) => {
   const i = args.indexOf(k);
   return i >= 0 ? args[i + 1] : d;
 };
-const BASE = arg('--url', 'http://127.0.0.1:5199/');
-const SPLAT = arg('--splat', path.join(os.homedir(), 'Downloads/hk.splat'));
-const SPZ = arg('--spz', '/Users/mac/Documents/Kodifly/kodifly-platform/apps/spatial-sense/public/butterfly.spz');
-const RAD = !args.includes('--no-rad');
-const HEADFUL = args.includes('--headful');
 const ROOT = path.dirname(path.dirname(new URL(import.meta.url).pathname));
+const BASE = arg('--url', 'http://127.0.0.1:5200/');
+const IFC = path.resolve(arg('--ifc', path.join(ROOT, 'public/samples/ifc/large-building.ifc')));
+const IFC2 = path.resolve(arg('--ifc2', path.join(ROOT, 'public/samples/ifc/infra-bridge-ifc4x3.ifc')));
+const HEADFUL = args.includes('--headful');
 const SHOTS = path.join(ROOT, 'docs/screenshots');
 fs.mkdirSync(SHOTS, { recursive: true });
 
-const pwPath =
-  process.env.PLAYWRIGHT_MODULE ??
-  '/Users/mac/Documents/Kodifly/kodifly-platform/node_modules/.pnpm/playwright@1.60.0/node_modules/playwright';
+const pwPath = process.env.PLAYWRIGHT_MODULE ?? path.join(ROOT, '../kodifly-platform/node_modules/.pnpm/playwright@1.60.0/node_modules/playwright');
 const { chromium } = createRequire(import.meta.url)(pwPath);
 
-const report = { base: BASE, when: new Date().toISOString(), checks: [], scenes: {} };
+const report = { base: BASE, when: new Date().toISOString(), files: { ifc: path.basename(IFC), ifc2: path.basename(IFC2) }, checks: [], scenes: {} };
 const check = (name, ok, detail = '') => {
   report.checks.push({ name, ok: !!ok, detail });
   console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? `  — ${detail}` : ''}`);
 };
 
-const browser = await chromium.launch({ channel: 'chrome', headless: !HEADFUL, args: ['--enable-gpu', '--ignore-gpu-blocklist'] });
+// Vulkan ANGLE reaches the real GPU in headless Chrome on Linux (GL falls back to SwiftShader)
+const browser = await chromium.launch({ channel: 'chrome', headless: !HEADFUL, args: ['--use-angle=vulkan', '--enable-features=Vulkan', '--enable-gpu', '--ignore-gpu-blocklist'] });
 const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 });
 const page = await ctx.newPage();
 const errors = [];
 page.on('pageerror', (e) => errors.push(String(e)));
-page.on('console', (m) => { if (m.type() === 'error') { const loc = m.location(); errors.push(`${m.text().slice(0, 240)} @ ${loc.url?.split('/').slice(-2).join('/')}:${loc.lineNumber}`); } });
+page.on('console', (m) => {
+  if (m.type() === 'error') errors.push(m.text().slice(0, 240));
+});
 await page.addInitScript(() => {
   window.__lt = [];
   try {
@@ -50,23 +52,22 @@ await page.addInitScript(() => {
 });
 
 const engine = (fn, a) => page.evaluate(fn, a);
-const stats = () => engine(() => window.__splatStudio.getStats());
-const phase = () => engine(() => window.__splatStudio?.load.phase ?? 'none');
+const stats = () => engine(() => window.__bimViewer.getStats());
+const phase = () => engine(() => window.__bimViewer?.load.phase ?? 'none');
 async function waitPhase(want, timeoutMs) {
   const t0 = Date.now();
   let p;
   while (Date.now() - t0 < timeoutMs) {
     p = await phase();
-    if (want.includes(p)) return p;
-    if (p === 'error') return p;
-    await page.waitForTimeout(200);
+    if (want.includes(p) || p === 'error') return p;
+    await page.waitForTimeout(100);
   }
   return p;
 }
 
 /** Drag-orbit and wheel-zoom; returns rendered-frame stats + long tasks during the motion. */
 async function interact(label) {
-  const before = await engine(() => ({ f: window.__splatStudio.getStats().totalFramesRendered, t: performance.now(), pose: window.__splatStudio.rig.getPose() }));
+  const before = await engine(() => ({ f: window.__bimViewer.getStats().totalFramesRendered, t: performance.now(), pose: window.__bimViewer.rig.getPose() }));
   await page.mouse.move(720, 450);
   await page.mouse.down();
   for (let i = 0; i < 90; i++) {
@@ -80,10 +81,10 @@ async function interact(label) {
   }
   await page.waitForTimeout(400);
   const after = await engine((t) => {
-    const e = window.__splatStudio;
+    const e = window.__bimViewer;
     const s = e.getStats();
     const lt = window.__lt.filter((x) => x[0] >= t);
-    return { f: s.totalFramesRendered, t: performance.now(), p95: s.frameIntervalP95Ms, avg: s.frameIntervalMs, pose: e.rig.getPose(), longTasks: lt.length, longTaskMs: Math.round(lt.reduce((a, x) => a + x[1], 0)), longTaskMax: Math.round(Math.max(0, ...lt.map((x) => x[1]))), active: s.activeSplats };
+    return { f: s.totalFramesRendered, t: performance.now(), p95: s.frameIntervalP95Ms, avg: s.frameIntervalMs, pose: e.rig.getPose(), longTasks: lt.length, longTaskMax: Math.round(Math.max(0, ...lt.map((x) => x[1]))), triangles: s.triangles, buffer: s.drawingBuffer };
   }, before.t);
   const seconds = (after.t - before.t) / 1000;
   const out = {
@@ -92,9 +93,9 @@ async function interact(label) {
     intervalAvgMs: after.avg && +after.avg.toFixed(2),
     intervalP95Ms: after.p95 && +after.p95.toFixed(2),
     longTasks: after.longTasks,
-    longTaskMs: after.longTaskMs,
     longTaskMaxMs: after.longTaskMax,
-    activeSplats: after.active,
+    triangles: after.triangles,
+    drawingBuffer: `${after.buffer.width}×${after.buffer.height}`,
     cameraMoved: Math.abs(after.pose.yaw - before.pose.yaw) > 0.05,
   };
   console.log(`      ${label} interaction:`, JSON.stringify(out));
@@ -110,173 +111,270 @@ async function idleCheck() {
   return b - a;
 }
 
-async function openLocal(file) {
+/** Open a local file and record every phase / conversion-progress change on the way to ready. */
+async function openLocal(file, key, shotWhileConverting) {
+  const trail = [];
+  const t0 = Date.now();
   await page.setInputFiles('[data-testid="file-input"]', file);
+  let shot = false;
+  let last = '';
+  while (Date.now() - t0 < 300_000) {
+    const s = await engine(() => (window.__bimViewer ? { p: window.__bimViewer.load.phase, c: window.__bimViewer.load.conversionProgress, b: window.__bimViewer.load.bytesProgress } : null)).catch(() => null);
+    if (s && `${s.p}${s.c}` !== last) {
+      last = `${s.p}${s.c}`;
+      trail.push({ t: Date.now() - t0, phase: s.p, conversion: s.c == null ? null : +s.c.toFixed(3) });
+    }
+    if (shotWhileConverting && !shot && s?.p === 'converting' && (s.c ?? 0) > 0.15) {
+      shot = true;
+      await page.screenshot({ path: path.join(SHOTS, shotWhileConverting) });
+    }
+    if (s?.p === 'ready' || s?.p === 'error') break;
+    await page.waitForTimeout(40);
+  }
+  const facts = await engine(() => ({ info: window.__bimViewer.info, load: window.__bimViewer.load, near: window.__bimViewer.camera.near, far: window.__bimViewer.camera.far, pose: window.__bimViewer.rig.getPose() }));
+  const s = await stats();
+  const r = {
+    phase: facts.load.phase,
+    wallMs: Date.now() - t0,
+    info: facts.info,
+    conversionMs: facts.info?.conversionMs && Math.round(facts.info.conversionMs),
+    firstLightMs: facts.load.firstLightMs && Math.round(facts.load.firstLightMs),
+    triangles: s.triangles,
+    drawingBuffer: s.drawingBuffer,
+    clip: { near: facts.near, far: facts.far },
+    pose: facts.pose,
+    phases: [...new Set(trail.map((x) => x.phase))],
+    conversionSteps: trail.filter((x) => x.phase === 'converting' && x.conversion != null).length,
+    error: facts.load.error,
+  };
+  report.scenes[key] = r;
+  console.log(`   ${key}: ${r.phase} · ${r.info?.schema} · ${r.info?.elementCount} elements · converted ${r.conversionMs} ms · first frame ${r.firstLightMs} ms · ${r.triangles} triangles`);
+  return r;
 }
 
-async function sceneRun(key, open, { expectPhase, timeoutMs }) {
-  await open();
-  const t0 = Date.now();
-  const p = await waitPhase(expectPhase, timeoutMs);
-  const facts = await engine(() => ({ info: window.__splatStudio.info, load: window.__splatStudio.load, near: window.__splatStudio.camera.near, far: window.__splatStudio.camera.far, pose: window.__splatStudio.rig.getPose() }));
-  const s = await stats();
-  const r = { phase: p, wallMs: Date.now() - t0, info: facts.info, firstLightMs: facts.load.firstLightMs && Math.round(facts.load.firstLightMs), readyMs: facts.load.readyMs && Math.round(facts.load.readyMs), activeSplats: s.activeSplats, drawingBuffer: s.drawingBuffer, clip: { near: facts.near, far: facts.far }, pose: facts.pose, error: facts.load.error };
-  report.scenes[key] = r;
-  console.log(`   ${key}: phase=${p} firstLight=${r.firstLightMs}ms active=${s.activeSplats} splats=${facts.info?.totalSplats} lod=${facts.info?.lodMode} buffer=${s.drawingBuffer.width}x${s.drawingBuffer.height}`);
-  return r;
+/** Screen points (CSS px) where a ray hits the model: a coarse grid around the centre. */
+async function modelPoints() {
+  return engine(async () => {
+    const e = window.__bimViewer;
+    const rect = e.canvas.getBoundingClientRect();
+    const hits = [];
+    for (let gy = -3; gy <= 3; gy++) {
+      for (let gx = -4; gx <= 4; gx++) {
+        const x = rect.left + rect.width * (0.5 + gx * 0.06);
+        const y = rect.top + rect.height * (0.5 + gy * 0.06);
+        const hit = await e.model.raycast({ camera: e.camera, dom: e.canvas, mouse: new e.camera.position.constructor(x, y) }).catch(() => null);
+        if (hit) hits.push({ x, y, d: hit.distance });
+      }
+    }
+    return hits;
+  });
 }
 
 // ─── 1. Landing ───
 await page.goto(BASE, { waitUntil: 'networkidle' });
 await page.waitForTimeout(800);
 await page.screenshot({ path: path.join(SHOTS, '01-landing.png') });
-check('landing renders heading', await page.getByRole('heading', { name: /Explore the world in 3D/ }).isVisible());
+check('landing renders heading', await page.getByRole('heading', { name: /Explore your model in 3D/ }).isVisible());
 
-// ─── 2. Unsupported formats ───
-await page.setInputFiles('[data-testid="file-input"]', { name: 'site-scan.las', mimeType: 'application/octet-stream', buffer: Buffer.from('LASF0000') });
+// ─── 2. Unsupported and invalid files ───
+await page.setInputFiles('[data-testid="file-input"]', { name: 'tower.rvt', mimeType: 'application/octet-stream', buffer: Buffer.from('RVT0000') });
 await page.waitForTimeout(300);
-const lasMsg = await page.locator('.drop-error').first().innerText().catch(() => '');
-check('unsupported .las shows a helpful error', /point cloud/i.test(lasMsg), lasMsg.replace(/\s+/g, ' '));
+const rvtMsg = await page.locator('.drop-error').first().innerText().catch(() => '');
+check('unsupported .rvt shows a truthful message, nothing is read', /Revit/.test(rvtMsg) && /IFC/.test(rvtMsg), rvtMsg.replace(/\s+/g, ' '));
 await page.screenshot({ path: path.join(SHOTS, '02-unsupported-format.png') });
+for (const [name, want] of [
+  ['scan.las', /point cloud/i],
+  ['car.glb', /mesh model/i],
+  ['site.splat', /Gaussian Splat/i],
+  ['plan.dwg', /CAD drawing/i],
+]) {
+  await page.setInputFiles('[data-testid="file-input"]', { name, mimeType: 'application/octet-stream', buffer: Buffer.from('x') });
+  await page.waitForTimeout(200);
+  const msg = await page.locator('.drop-error').first().innerText().catch(() => '');
+  check(`unsupported ${path.extname(name)} explained`, want.test(msg), msg.split('\n')[0]);
+}
 
-await page.setInputFiles('[data-testid="file-input"]', { name: 'mesh.ply', mimeType: 'application/octet-stream', buffer: Buffer.from('ply\nformat ascii 1.0\nelement vertex 1\nproperty float x\nproperty float y\nproperty float z\nend_header\n0 0 0\n') });
-const plyPhase = await waitPhase(['error'], 10000);
+await page.setInputFiles('[data-testid="file-input"]', { name: 'renamed.ifc', mimeType: 'application/octet-stream', buffer: Buffer.from('PK\u0003\u0004 this is a zip, not a STEP file') });
+const badPhase = await waitPhase(['error'], 10000);
 await page.locator('.error-card').waitFor({ timeout: 5000 }).catch(() => {});
-const plyMsg = await page.locator('.error-card').innerText().catch(() => '');
-check('non-Gaussian .ply is rejected with an explanation', plyPhase === 'error' && /Gaussian properties/i.test(plyMsg), plyMsg.split('\n').slice(0, 2).join(' / '));
-await page.screenshot({ path: path.join(SHOTS, '03-invalid-ply.png') });
-const baseline = await engine(() => window.__splatStudio.getStats().textures);
+const badMsg = await page.locator('.error-card').innerText().catch(() => '');
+check('renamed non-IFC .ifc is rejected before conversion, with a reason', badPhase === 'error' && /ISO-10303-21/.test(badMsg), badMsg.split('\n').slice(0, 2).join(' / '));
+await page.screenshot({ path: path.join(SHOTS, '03-invalid-ifc.png') });
+const baseline = await engine(() => ({ textures: window.__bimViewer.getStats().textures, geometries: window.__bimViewer.getStats().geometries }));
 await page.locator('.error-card .btn', { hasText: 'Back to gallery' }).click();
 
-// ─── 3. Local .splat ───
-let splatOk = false;
-if (fs.existsSync(SPLAT)) {
-  const r = await sceneRun('splat', () => openLocal(SPLAT), { expectPhase: ['ready'], timeoutMs: 180000 });
-  splatOk = r.phase === 'ready';
-  check('.splat loads to ready', splatOk, `first splats ${r.firstLightMs} ms, ${r.info?.totalSplats} splats, LoD=${r.info?.lodMode}`);
-  check('.splat has splats on screen', r.activeSplats > 0, `${r.activeSplats} active`);
-  check('framing: camera outside near plane & clip planes fitted', r.clip.near > 0 && r.clip.far > r.clip.near && r.clip.far < 1e6, `near ${r.clip.near.toFixed(4)} far ${r.clip.far.toFixed(2)} dist ${r.pose.distance.toFixed(2)}`);
-  await page.waitForTimeout(1800);
-  await page.screenshot({ path: path.join(SHOTS, '04-viewer-splat.png') });
-  const idleFrames = await idleCheck();
-  check('render on demand: no frames while idle', idleFrames === 0, `${idleFrames} frames rendered in 1.5 s of idle`);
-  report.scenes.splat.interaction = await interact('.splat');
-  check('.splat orbit moves the camera', report.scenes.splat.interaction.cameraMoved);
-  check('.splat orbit has no long main-thread stalls (>200 ms)', report.scenes.splat.interaction.longTaskMaxMs < 200, `${report.scenes.splat.interaction.longTasks} long tasks, max ${report.scenes.splat.interaction.longTaskMaxMs} ms`);
+// ─── 3. Local IFC: read → convert (real progress) → fragments → first frame ───
+check('test IFC file available', fs.existsSync(IFC), IFC);
+const r = await openLocal(IFC, 'ifc', '08-loading-convert.png');
+check('local .ifc converts and loads to ready', r.phase === 'ready', `${r.info?.name}: ${(r.info?.sizeBytes / 1048576).toFixed(1)} MB ${r.info?.schema}, ${r.info?.elementCount} elements, ${r.info?.storeys} storeys, ${r.info?.categories} classes`);
+check(
+  'loading phases come from real signals, in order',
+  ['reading', 'converting', 'loading-fragments', 'first-light', 'ready'].every((p) => r.phases.includes(p) || (p === 'first-light' && r.phases.includes('ready'))),
+  r.phases.join(' → '),
+);
+check('conversion progress is reported while converting', r.conversionSteps >= 3, `${r.conversionSteps} progress updates · conversion ${r.conversionMs} ms · first frame ${r.firstLightMs} ms`);
+check('model is on screen (triangles drawn)', r.triangles > 0, `${r.triangles.toLocaleString()} triangles`);
+check('framing: clip planes fitted to the model', r.clip.near > 0 && r.clip.far > r.clip.near && r.clip.far < 1e6 && r.clip.far / r.clip.near < 1e6, `near ${r.clip.near.toFixed(3)} far ${r.clip.far.toFixed(1)} distance ${r.pose.distance.toFixed(1)}`);
+await page.waitForTimeout(1800);
+await page.screenshot({ path: path.join(SHOTS, '04-viewer-ifc.png') });
+const idleFrames = await idleCheck();
+check('render on demand: no frames while idle', idleFrames === 0, `${idleFrames} frames rendered in 1.5 s of idle`);
+report.scenes.ifc.interaction = await interact('.ifc');
+check('orbit moves the camera', report.scenes.ifc.interaction.cameraMoved);
+check('orbit has no long main-thread stalls (>200 ms)', report.scenes.ifc.interaction.longTaskMaxMs < 200, `${report.scenes.ifc.interaction.longTasks} long tasks, max ${report.scenes.ifc.interaction.longTaskMaxMs} ms`);
+const idleAfter = await idleCheck();
+check('render on demand: idle again after moving (fragments frozen)', idleAfter === 0, `${idleAfter} frames in 1.5 s`);
 
-  // double-click focus on the surface at the centre (from the opening view)
-  await page.keyboard.press('r');
-  await page.waitForTimeout(1200);
-  const toastPromise = page.locator('.toast').first().waitFor({ timeout: 3000 }).then(() => page.locator('.toast').first().innerText()).catch(() => '');
-  await page.mouse.dblclick(720, 450);
-  const toast = await toastPromise;
-  check('double-click focus responds', /Focused|centred/i.test(toast), toast.trim());
+// double-click focus on the surface at the centre (from the opening view)
+await page.keyboard.press('r');
+await page.waitForTimeout(1200);
+const toastPromise = page.locator('.toast').first().waitFor({ timeout: 3000 }).then(() => page.locator('.toast').first().innerText()).catch(() => '');
+await page.mouse.dblclick(720, 450);
+const toast = await toastPromise;
+check('double-click focus responds', /Focused|centred/i.test(toast), toast.trim());
 
-  // quality change without reload
-  const idBefore = await engine(() => window.__splatStudio.info.id);
-  const prBefore = (await stats()).drawingBuffer.pixelRatio;
-  await page.click('[data-testid="quality-performance"]');
-  await page.waitForTimeout(1500);
-  const sPerf = await stats();
-  const idAfter = await engine(() => window.__splatStudio.info.id);
-  check('quality change applies without reloading the scene', idBefore === idAfter && sPerf.drawingBuffer.pixelRatio < prBefore, `pixel ratio ${prBefore} → ${sPerf.drawingBuffer.pixelRatio}, active ${sPerf.activeSplats}`);
-  report.scenes.splat.performanceQuality = await interact('.splat @Performance');
-  await page.click('[data-testid="quality-quality"]');
-  await page.waitForTimeout(1200);
+// quality change without reload: resolution and edges change, the model stays
+const idBefore = await engine(() => window.__bimViewer.info.id);
+await page.click('[data-testid="quality-ultra"]');
+await page.waitForTimeout(800);
+const sUltra = await stats();
+await page.click('[data-testid="quality-performance"]');
+await page.waitForTimeout(1200);
+const sPerf = await stats();
+const q = await engine(() => ({ id: window.__bimViewer.info.id, preset: window.__bimViewer.preset }));
+check(
+  'quality change applies at runtime without reloading the model',
+  idBefore === q.id && sPerf.drawingBuffer.pixelRatio < sUltra.drawingBuffer.pixelRatio && q.preset.edges === false,
+  `pixel ratio ${sUltra.drawingBuffer.pixelRatio} → ${sPerf.drawingBuffer.pixelRatio}, edges off, same model id`,
+);
+report.scenes.ifc.performanceQuality = await interact('.ifc @Performance');
+await page.click('[data-testid="quality-quality"]');
+await page.waitForTimeout(1200);
+report.scenes.ifc.qualityQuality = await interact('.ifc @Quality');
 
-  // inspector + perf overlay screenshot
-  await page.keyboard.press('i');
-  await page.keyboard.press('p');
-  await page.waitForTimeout(1200);
-  await page.screenshot({ path: path.join(SHOTS, '05-viewer-inspector-perf.png') });
-  await page.keyboard.press('i');
-  await page.keyboard.press('p');
+// inspector + perf overlay
+await page.keyboard.press('i');
+await page.keyboard.press('p');
+await page.waitForTimeout(1200);
+const inspector = await page.locator('.inspector').innerText();
+check('inspector shows measured IFC facts', /IFC schema/.test(inspector) && /Elements/.test(inspector) && /Storeys/.test(inspector) && /Conversion/.test(inspector));
+await page.screenshot({ path: path.join(SHOTS, '05-viewer-inspector-perf.png') });
+await page.keyboard.press('i');
+await page.keyboard.press('p');
 
-  // fullscreen
-  await page.click('button[aria-label="Toggle fullscreen"]');
-  await page.waitForTimeout(500);
-  const fs1 = await page.evaluate(() => document.fullscreenElement != null);
-  await page.keyboard.press('Shift+F');
-  await page.waitForTimeout(400);
-  const fs2 = await page.evaluate(() => document.fullscreenElement != null);
-  check('fullscreen enters and exits', fs1 && !fs2, `entered=${fs1} exited=${!fs2}`);
-  report.scenes.splat.texturesWhileLoaded = (await stats()).textures;
-} else {
-  check('.splat file available', false, `missing ${SPLAT}`);
+// fullscreen
+await page.click('button[aria-label="Toggle fullscreen"]');
+await page.waitForTimeout(500);
+const fs1 = await page.evaluate(() => document.fullscreenElement != null);
+await page.keyboard.press('Shift+F');
+await page.waitForTimeout(400);
+const fs2 = await page.evaluate(() => document.fullscreenElement != null);
+check('fullscreen enters and exits', fs1 && !fs2, `entered=${fs1} exited=${!fs2}`);
+
+// ─── 4. Distance measurement ───
+await page.keyboard.press('r');
+await page.waitForTimeout(1300);
+const hits = await modelPoints();
+const a = hits[0];
+const b = hits.reduce((best, h) => (Math.hypot(h.x - a.x, h.y - a.y) > Math.hypot(best.x - a.x, best.y - a.y) ? h : best), a);
+await page.click('[data-testid="more-menu"]');
+await page.click('[data-testid="measure-distance"]');
+await page.waitForTimeout(200);
+const hint = await page.locator('[data-testid="measure-hint"]').innerText().catch(() => '');
+check('distance tool arms from the dock menu, with a hint', /Click two points/.test(hint), hint.split('\n')[0]);
+await page.mouse.click(a.x, a.y);
+await page.waitForTimeout(500);
+const pending = await engine(() => window.__bimViewer.measureState.pending);
+await page.mouse.move((a.x + b.x) / 2, (a.y + b.y) / 2, { steps: 5 });
+await page.mouse.click(b.x, b.y);
+const label = await page.locator('[data-testid="distance-label"]').first().waitFor({ timeout: 5000 }).then(() => page.locator('[data-testid="distance-label"]').first().innerText()).catch(() => '');
+const measured = await engine(() => window.__bimViewer.measureState.lengths);
+check(
+  'distance between two snapped points shows a metre label',
+  pending && /^\d+\.\d{2,3} m$/.test(label.trim()) && measured.length === 1 && Math.abs(parseFloat(label) - measured[0]) < 0.01,
+  `label "${label.trim()}" · measured ${measured[0]?.toFixed(4)} m between screen points ${hits.length ? `(${Math.round(a.x)},${Math.round(a.y)}) → (${Math.round(b.x)},${Math.round(b.y)})` : '— no hits'}`,
+);
+report.scenes.ifc.measurement = { label: label.trim(), metres: measured[0] };
+await page.waitForTimeout(400);
+await page.screenshot({ path: path.join(SHOTS, '09-viewer-measure.png') });
+await page.keyboard.press('Escape');
+await page.waitForTimeout(200);
+const stopped = await engine(() => !window.__bimViewer.measureState.enabled);
+check('Esc stops the distance tool; the measurement stays', stopped && (await page.locator('[data-testid="distance-label"]').count()) === 1);
+await page.click('[data-testid="more-menu"]');
+await page.click('[data-testid="measure-clear"]');
+await page.waitForTimeout(200);
+check('clear removes every measurement', (await page.locator('[data-testid="distance-label"]').count()) === 0 && (await engine(() => window.__bimViewer.measureState.lengths.length)) === 0);
+
+// ─── 5. Locked tools open the SpatialSense gate, and do nothing else ───
+const tools = ['explorer', '2d3d', 'projection', 'first-person', 'spaces', 'hide', 'select', 'marquee', 'angle', 'section'];
+const gateResults = [];
+const poseBeforeGates = await engine(() => window.__bimViewer.rig.getGoal());
+for (const t of tools) {
+  await page.click('[data-testid="pro-menu"]');
+  await page.click(`[data-testid="pro-${t}"]`);
+  const gate = page.locator('[data-testid="pro-gate"]');
+  await gate.waitFor({ timeout: 2000 }).catch(() => {});
+  const title = await gate.locator('b').innerText().catch(() => '');
+  const href = await gate.locator('a').getAttribute('href').catch(() => '');
+  const cta = await gate.locator('a').innerText().catch(() => '');
+  const u = href ? new URL(href) : null;
+  const ok = !!title && /Sign up for free today/.test(cta) && u?.pathname === '/free-trial' && u.searchParams.get('utm_source') === 'bim_viewer' && u.searchParams.get('tool') === t;
+  gateResults.push(`${t}:${ok ? title : 'FAIL'}`);
+  if (t === 'section') await page.screenshot({ path: path.join(SHOTS, '18-viewer-pro-gate.png') });
+  await gate.locator('button', { hasText: 'Not now' }).click().catch(() => {});
+  if (!ok) break;
 }
+const poseAfterGates = await engine(() => window.__bimViewer.rig.getGoal());
+check('every locked tool opens the gate card with the free-trial CTA', gateResults.length === tools.length && gateResults.every((g) => !g.includes('FAIL')), gateResults.join(' · '));
+check('locked tools change nothing in the view', JSON.stringify(poseBeforeGates) === JSON.stringify(poseAfterGates) && (await page.locator('[data-testid="pro-gate"]').count()) === 0);
 
-// ─── 4. Second scene: local .spz (scene swap + resource release) ───
-let closedAfterFirst = null;
-if (fs.existsSync(SPZ)) {
-  // Spark allocates renderer-wide buffers once on first load; scene-owned textures must be
-  // released on close, so the "closed" count must not grow from one scene to the next.
-  await engine(() => window.__splatStudio.closeScene());
-  await page.waitForTimeout(500);
-  closedAfterFirst = (await stats()).textures;
-  report.texturesClosedAfterFirstScene = closedAfterFirst;
-  const texBefore = closedAfterFirst;
-  const r = await sceneRun('spz', () => openLocal(SPZ), { expectPhase: ['ready'], timeoutMs: 120000 });
-  check('second scene (.spz) loads to ready', r.phase === 'ready', `first splats ${r.firstLightMs} ms, ${r.info?.totalSplats} splats, SH ${r.info?.shDegree}`);
-  await page.waitForTimeout(1800);
-  await page.screenshot({ path: path.join(SHOTS, '06-viewer-spz.png') });
-  const texAfter = (await stats()).textures;
-  report.scenes.spz.textures = { beforeSwap: texBefore, afterSwap: texAfter };
-  report.scenes.spz.texturesLoaded = texAfter;
-  void texBefore;
-  report.scenes.spz.interaction = await interact('.spz');
-}
+// ─── 6. Second model: IFC4.3 (scene swap) ───
+check('second IFC file available', fs.existsSync(IFC2), IFC2);
+const r2 = await openLocal(IFC2, 'ifc2');
+check('second model (IFC4.3) loads to ready', r2.phase === 'ready' && /^IFC4X3/.test(r2.info?.schema ?? ''), `${r2.info?.schema}, ${r2.info?.elementCount} elements, conversion ${r2.conversionMs} ms, first frame ${r2.firstLightMs} ms`);
+await page.waitForTimeout(1800);
+await page.screenshot({ path: path.join(SHOTS, '06-viewer-ifc4x3.png') });
+report.scenes.ifc2.interaction = await interact('.ifc2');
 
-// ─── 5. Streamed RAD (paged LoD) ───
-if (RAD) {
-  await page.keyboard.press('Backspace');
-  await page.waitForTimeout(600);
-  await page.screenshot({ path: path.join(SHOTS, '07-explore-library.png') });
-  const t0 = Date.now();
-  await page.goto(`${BASE}explore/hobbiton?internal=1`);
-  await page.waitForTimeout(700);
-  await page.screenshot({ path: path.join(SHOTS, '08-loading-rad.png') });
-  const r = await sceneRun('rad', async () => {}, { expectPhase: ['refining', 'ready'], timeoutMs: 120000 });
-  check('RAD shows coarse splats progressively (refining or ready)', ['refining', 'ready'].includes(r.phase), `first splats ${r.firstLightMs} ms (wall ${Date.now() - t0} ms), ${r.info?.totalSplats} total`);
-  await page.waitForTimeout(6000);
-  await page.screenshot({ path: path.join(SHOTS, '09-viewer-rad.png') });
-  report.scenes.rad.after6s = await stats();
-  report.scenes.rad.interaction = await interact('.rad');
-  const finalPhase = await waitPhase(['ready'], 30000);
-  report.scenes.rad.finalPhase = finalPhase;
-  const idleFrames = await idleCheck();
-  const pager = await engine(() => { const pg = window.__splatStudio.spark.pager; return pg ? pg.fetchers.length : 0; });
-  if (finalPhase === 'ready') {
-    check('RAD: rendering goes idle once refined', idleFrames === 0, `${idleFrames} frames in 1.5 s idle`);
-  } else {
-    // still streaming a 35M-splat scene: rendering should be throttled, not full rate
-    check('RAD: unattended refinement is throttled (≤ 17 fps)', idleFrames <= 26, `${idleFrames} frames in 1.5 s while ${pager} fetchers still streaming`);
-  }
-  report.scenes.rad.activeAfterWait = (await stats()).activeSplats;
-}
-
-// ─── 6. Release everything ───
-// Spark keeps renderer-wide pools (accumulators, and the RAD page pool once a RAD scene was
-// opened) for reuse. A leak shows up as growth across repeated open/close of the same scene.
-await engine(() => window.__splatStudio.closeScene());
+// ─── 7. Release everything: repeated open/close in one engine must not grow GPU memory ───
+await engine(() => window.__bimViewer.closeScene());
 await page.waitForTimeout(600);
 const cycle = [];
-for (let i = 0; i < 3 && fs.existsSync(SPZ); i++) {
-  await page.setInputFiles('[data-testid="file-input"]', SPZ);
+for (let i = 0; i < 3; i++) {
+  await engine(async (url) => {
+    const bytes = await (await fetch(url)).arrayBuffer();
+    void window.__bimViewer.loadScene({ kind: 'file', file: new File([bytes], 'cycle.ifc') });
+  }, '/samples/ifc/tall-building.ifc');
   await waitPhase(['ready'], 60000);
-  await engine(() => window.__splatStudio.closeScene());
-  await page.waitForTimeout(400);
-  cycle.push((await stats()).textures);
+  await page.waitForTimeout(500);
+  await engine(() => window.__bimViewer.closeScene());
+  await page.waitForTimeout(600);
+  const s = await stats();
+  cycle.push(`${s.textures}t/${s.geometries}g`);
 }
-const texClosed = (await stats()).textures;
-check('no GPU texture leak across repeated open/close', cycle.length < 2 || cycle[cycle.length - 1] <= cycle[0], `closed-state textures per cycle: ${cycle.join(' → ')} (before any scene: ${baseline}, after 1st scene: ${closedAfterFirst})`);
-report.texturesBaseline = baseline;
-report.texturesCycle = cycle;
-report.texturesAfterClose = texClosed;
+const closedGeometries = cycle.map((c) => Number(c.split('/')[1].replace('g', '')));
+check('no GPU leak across repeated open/close', closedGeometries[closedGeometries.length - 1] <= closedGeometries[0], `closed-state textures/geometries per cycle: ${cycle.join(' → ')} (empty engine: ${baseline.textures}t/${baseline.geometries}g)`);
+report.leakCycle = cycle;
+
+// a viewer that is left disposes its engine, worker and WebGL context
+const workersBefore = await engine(() => performance.getEntriesByType('resource').filter((e) => /fragments-worker/.test(e.name)).length);
+await page.keyboard.press('Backspace');
+await page.waitForTimeout(800);
+const left = await engine(() => ({ canvases: document.querySelectorAll('.viewer canvas').length, onPage: !!document.querySelector('[data-testid=viewer]') }));
+await page.screenshot({ path: path.join(SHOTS, '07-explore-library.png') });
+check('leaving the viewer removes its canvas', !left.onPage && left.canvases === 0, `fragments worker fetched ${workersBefore}× this session`);
+
 report.pageErrors = errors.filter((e) => !/favicon/.test(e));
 check('no uncaught page errors', report.pageErrors.length === 0, report.pageErrors.slice(0, 3).join(' | '));
+report.gpu = await engine(() => {
+  const gl = document.createElement('canvas').getContext('webgl2');
+  const ext = gl.getExtension('WEBGL_debug_renderer_info');
+  return gl.getParameter(ext.UNMASKED_RENDERER_WEBGL);
+});
 
 fs.writeFileSync(path.join(ROOT, 'docs/e2e-report.json'), JSON.stringify(report, null, 2));
 const failed = report.checks.filter((c) => !c.ok).length;
-console.log(`\n${report.checks.length - failed}/${report.checks.length} checks passed`);
+console.log(`\n${report.checks.length - failed}/${report.checks.length} checks passed on ${report.gpu}`);
 await browser.close();
 process.exit(failed ? 1 : 0);

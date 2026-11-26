@@ -1,8 +1,8 @@
 import type { SceneSource } from '../../types/scene';
-import { type FormatSpec, formatForName, shDegreeFromHeader, sniffMismatch, splatCountFromHeader, UnsupportedFormatError } from './formats';
+import { checkSize, type FormatSpec, formatForName, schemaFromHeader, sniffMismatch, UnsupportedFormatError } from './formats';
 
-/** Largest local single-file RAD we will read into memory (Spark needs the bytes for paged local files). */
-export const MAX_LOCAL_RAD_BYTES = 1.8 * 1024 ** 3;
+/** Enough of the STEP header to find FILE_SCHEMA, even after long FILE_DESCRIPTION blocks. */
+const HEAD_BYTES = 64 * 1024;
 
 export function sourceName(src: SceneSource): string {
   return src.kind === 'file' ? src.file.name : src.name;
@@ -12,63 +12,21 @@ export function sourceSize(src: SceneSource): number | null {
   return src.kind === 'file' ? src.file.size : (src.sizeBytes ?? null);
 }
 
-/** Resolve the format and, for local files, sanity-check the first bytes. Throws UnsupportedFormatError. */
-export async function resolveFormat(src: SceneSource): Promise<{ spec: FormatSpec; countHint: number | null; shHint: number | null }> {
+/**
+ * Resolve the format and, for local files, check the size cap (before reading anything) and
+ * sniff the header. Throws UnsupportedFormatError.
+ */
+export async function resolveFormat(src: SceneSource): Promise<{ spec: FormatSpec; schema: string | null }> {
   const spec = formatForName(sourceName(src));
-  let head: Uint8Array | null = null;
-  if (src.kind === 'file') {
-    if (src.file.size === 0) throw new UnsupportedFormatError('This file is empty', 'Choose a different file.');
-    head = new Uint8Array(await src.file.slice(0, 16384).arrayBuffer());
-    const mismatch = sniffMismatch(spec, head);
-    if (mismatch) throw new UnsupportedFormatError(`This doesn't look like a valid ${spec.label} file`, mismatch);
-    if (spec.paged && src.file.size > MAX_LOCAL_RAD_BYTES) {
-      throw new UnsupportedFormatError(
-        'This RAD file is too large to open from disk',
-        'Local RAD files are read into memory. Host it and open it from a URL so Spark can stream it with range requests.',
-      );
-    }
-  }
-  if (!head && src.kind === 'url' && !spec.paged && spec.id !== 'splat') head = await fetchHead(src.url).catch(() => null);
-  const shHead = spec.id === 'spz' && head ? await gunzipHead(head).catch(() => null) : head;
-  return { spec, countHint: splatCountFromHeader(spec, sourceSize(src), head), shHint: shDegreeFromHeader(spec, shHead) };
+  if (src.kind === 'url') return { spec, schema: src.prebuilt?.schema ?? null };
+  checkSize(src.file.size);
+  const head = new Uint8Array(await src.file.slice(0, HEAD_BYTES).arrayBuffer());
+  const mismatch = sniffMismatch(spec, head);
+  if (mismatch) throw new UnsupportedFormatError(`This doesn't look like a valid ${spec.label} file`, mismatch);
+  return { spec, schema: schemaFromHeader(head) };
 }
 
-/** First 64 KB of a remote file (Range request; falls back to reading the first chunk). */
-async function fetchHead(url: string): Promise<Uint8Array> {
-  // no-store: a cached partial response must never be served to Spark's full download
-  const res = await fetch(url, { headers: { Range: 'bytes=0-65535' }, cache: 'no-store' });
-  const reader = res.body!.getReader();
-  const { value } = await reader.read();
-  await reader.cancel();
-  return value ?? new Uint8Array();
-}
-
-/** Decompress just the start of a gzip stream (enough for a header). */
-async function gunzipHead(gz: Uint8Array, want = 64): Promise<Uint8Array> {
-  const ds = new DecompressionStream('gzip');
-  const writer = ds.writable.getWriter();
-  writer.write(new Uint8Array(gz)).catch(() => {});
-  writer.close().catch(() => {});
-  const reader = ds.readable.getReader();
-  const chunks: Uint8Array[] = [];
-  let n = 0;
-  while (n < want) {
-    const { done, value } = await reader.read().catch(() => ({ done: true, value: undefined }));
-    if (done || !value) break;
-    chunks.push(value);
-    n += value.byteLength;
-  }
-  await reader.cancel().catch(() => {});
-  const out = new Uint8Array(n);
-  let o = 0;
-  for (const c of chunks) {
-    out.set(c, o);
-    o += c.byteLength;
-  }
-  return out;
-}
-
-/** Read a local file into memory with progress, chunk by chunk (never blocks for long). */
+/** Read a local file in chunks so progress is real, and stop early if the load was superseded. */
 export async function readFileWithProgress(file: File, onProgress: (loaded: number) => void, isStale: () => boolean): Promise<Uint8Array> {
   const out = new Uint8Array(file.size);
   const reader = file.stream().getReader();
@@ -87,26 +45,61 @@ export async function readFileWithProgress(file: File, onProgress: (loaded: numb
   return out;
 }
 
-/** Turn whatever Spark or the network threw into something a person can act on. */
-export function describeLoadError(err: unknown, spec: FormatSpec | null): { title: string; detail: string; hint?: string } {
+/** Download a URL with streamed progress. `total` falls back to Content-Length. */
+export async function fetchWithProgress(
+  url: string,
+  signal: AbortSignal,
+  onProgress: (loaded: number, total: number | null) => void,
+): Promise<Uint8Array> {
+  const res = await fetch(url, { signal });
+  if (!res.ok) throw new Error(`HTTP ${res.status} fetching ${new URL(url, location.href).pathname}`);
+  const length = Number(res.headers.get('content-length')) || null;
+  // Content-Length of a compressed response is the compressed size; only trust it when identity
+  const total = length && !res.headers.get('content-encoding') ? length : null;
+  if (!res.body) {
+    const buf = new Uint8Array(await res.arrayBuffer());
+    onProgress(buf.byteLength, buf.byteLength);
+    return buf;
+  }
+  const reader = res.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let loaded = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    chunks.push(value);
+    loaded += value.byteLength;
+    onProgress(loaded, total);
+  }
+  const out = new Uint8Array(loaded);
+  let offset = 0;
+  for (const c of chunks) {
+    out.set(c, offset);
+    offset += c.byteLength;
+  }
+  return out;
+}
+
+/** Turn whatever the importer, the fragments worker or the network threw into something a person can act on. */
+export function describeLoadError(err: unknown): { title: string; detail: string; hint?: string } {
   if (err instanceof UnsupportedFormatError) return { title: err.title, detail: '', hint: err.hint };
   const msg = err instanceof Error ? err.message : String(err);
-  if (/Chunked RAD file not supported with fileBytes/i.test(msg)) {
+  if (/failed to fetch|networkerror|load failed|http(?:\s|_)?\d{3}|status/i.test(msg)) {
+    return { title: "Couldn't download the model", detail: msg, hint: 'Check your connection and try again.' };
+  }
+  if (/out of memory|allocation|array buffer allocation|invalid array length|memory access out of bounds/i.test(msg)) {
     return {
-      title: 'This RAD scene is split into chunk files',
+      title: 'Not enough memory to open this model',
       detail: msg,
-      hint: 'A chunked RAD (.rad header + .radc chunks) can only stream from a URL. Host the folder and open the .rad URL, or export a single-file .rad.',
+      hint: 'Close other tabs and try again. SpatialSense converts large models once on the server and streams them.',
     };
   }
-  if (/failed to fetch|networkerror|load failed|http(?:\s|_)?\d{3}|status/i.test(msg)) {
-    return { title: "Couldn't download the scene", detail: msg, hint: 'Check your connection, or that the URL allows cross-origin requests (CORS).' };
-  }
-  if (/out of memory|allocation|array buffer allocation|invalid array length/i.test(msg)) {
-    return { title: 'Not enough memory to open this scene', detail: msg, hint: 'Close other tabs, or try a compressed (.spz) or level-of-detail (.rad) version.' };
+  if (/no renderable|no geometry|empty model/i.test(msg)) {
+    return { title: 'This IFC has no 3D geometry', detail: msg, hint: 'It may hold only data (properties, schedules) or use geometry types the converter does not read.' };
   }
   return {
-    title: spec ? `Spark couldn't decode this ${spec.label} file` : "This scene couldn't be opened",
+    title: "This IFC couldn't be converted",
     detail: msg,
-    hint: 'The file may be truncated or use a variant the renderer does not understand.',
+    hint: 'The file may be truncated, or use an IFC variant the open-source converter (web-ifc) does not read.',
   };
 }

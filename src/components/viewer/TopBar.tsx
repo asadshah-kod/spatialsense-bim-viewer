@@ -7,17 +7,14 @@ export function phaseLabel(load: LoadState | null): { text: string; cls: string 
   switch (load?.phase) {
     case 'reading':
       return { text: load.bytesProgress != null ? `Loading ${Math.round(load.bytesProgress * 100)}%` : 'Connecting…', cls: 'loading' };
-    case 'decoding':
-      return { text: 'Decoding…', cls: 'loading' };
+    case 'converting':
+      return { text: load.conversionProgress != null ? `Converting ${Math.round(load.conversionProgress * 100)}%` : 'Converting IFC…', cls: 'loading' };
+    case 'loading-fragments':
+      return { text: 'Loading fragments…', cls: 'loading' };
     case 'framing':
       return { text: 'Placing camera…', cls: 'loading' };
     case 'first-light':
       return { text: 'Uploading to GPU…', cls: 'loading' };
-    case 'refining':
-      return {
-        text: load.bytesProgress != null && load.bytesProgress < 1 && load.bytesLoaded > 0 ? `Loading full detail ${Math.round(load.bytesProgress * 100)}%` : 'Refining detail',
-        cls: 'refining',
-      };
     case 'ready':
       return { text: 'Ready', cls: 'ready' };
     case 'error':
@@ -32,7 +29,7 @@ interface Props {
   load: LoadState | null;
   /** Gallery title, else the file name. */
   title?: string;
-  activeSplats: number | null;
+  triangles: number | null;
   fullscreen: boolean;
   perfOpen: boolean;
   inspectorOpen: boolean;
@@ -47,7 +44,7 @@ interface Props {
 }
 
 /**
- * Minimal chrome: back, the scene's name, and two actions. Everything else lives behind "…".
+ * Minimal chrome: back, the model's name, and two actions. Everything else lives behind "…".
  * The status is a single quiet dot (its words are in the tooltip and for screen readers).
  */
 export function TopBar(p: Props) {
@@ -92,7 +89,7 @@ export function TopBar(p: Props) {
         {menu && (
           <div className="top-menu glass" role="menu">
             <button className="item" role="menuitem" aria-pressed={p.inspectorOpen} onClick={pick(p.onToggleInspector)}>
-              <Icon name="info" /> Scene info <kbd>I</kbd>
+              <Icon name="info" /> Model info <kbd>I</kbd>
             </button>
             <button className="item" role="menuitem" aria-pressed={p.perfOpen} onClick={pick(p.onTogglePerf)}>
               <Icon name="gauge" /> Performance <kbd>P</kbd>

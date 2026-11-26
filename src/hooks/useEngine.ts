@@ -1,16 +1,16 @@
 import { createContext, useContext, useEffect, useState } from 'react';
 
-import type { EngineEvents, SplatStudioEngine } from '../engine/spark/SplatStudioEngine';
+import type { EngineEvents, BimViewerEngine } from '../engine/fragments/BimViewerEngine';
 import type { FrameStatsSnapshot } from '../types/scene';
 
-export const EngineContext = createContext<SplatStudioEngine | null>(null);
+export const EngineContext = createContext<BimViewerEngine | null>(null);
 
-export function useEngine(): SplatStudioEngine | null {
+export function useEngine(): BimViewerEngine | null {
   return useContext(EngineContext);
 }
 
 /** Subscribe to one coarse engine event (load state, quality, view…). Never per-frame. */
-export function useEngineEvent<K extends keyof EngineEvents>(engine: SplatStudioEngine | null, type: K, initial: () => EngineEvents[K] | null): EngineEvents[K] | null {
+export function useEngineEvent<K extends keyof EngineEvents>(engine: BimViewerEngine | null, type: K, initial: () => EngineEvents[K] | null): EngineEvents[K] | null {
   const [value, setValue] = useState<EngineEvents[K] | null>(initial);
   useEffect(() => {
     if (!engine) return;
@@ -25,7 +25,7 @@ export function useEngineEvent<K extends keyof EngineEvents>(engine: SplatStudio
  * Poll frame stats at a low rate. Only the component that calls this re-renders; camera
  * motion itself never touches React state.
  */
-export function useFrameStats(engine: SplatStudioEngine | null, intervalMs: number, enabled = true): FrameStatsSnapshot | null {
+export function useFrameStats(engine: BimViewerEngine | null, intervalMs: number, enabled = true): FrameStatsSnapshot | null {
   const [stats, setStats] = useState<FrameStatsSnapshot | null>(null);
   useEffect(() => {
     if (!engine || !enabled) return;

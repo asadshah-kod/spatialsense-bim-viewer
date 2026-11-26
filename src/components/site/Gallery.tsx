@@ -33,7 +33,7 @@ export function ArtCard({ sample, span = 'standard', placement }: { sample: Samp
           <span className="cat-label">{CATEGORY_LABEL[sample.categories[0]!]}</span>
           <h3>{sample.title}</h3>
           <span className="meta">
-            {sample.splatCount ? `${formatCount(sample.splatCount)} splats · ` : ''}
+            {sample.elementCount ? `${formatCount(sample.elementCount)} elements · ` : ''}
             {sample.credit.author}
           </span>
         </span>

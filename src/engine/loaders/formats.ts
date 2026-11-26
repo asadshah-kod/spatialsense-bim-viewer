@@ -1,96 +1,58 @@
 import type { FormatId } from '../../types/scene';
 
 /**
- * Format registry: the one place that decides what Splat Studio can open.
- * Every entry here is a format Spark 2.0.0 genuinely decodes (SplatFileType enum:
- * ply, spz, splat, ksplat, pcsogs, pcsogszip, rad). Add new formats here.
+ * Format registry: the one place that decides what the BIM Viewer can open. IFC is the only
+ * format: it is converted to That Open Fragments in the browser (IfcImporter + web-ifc).
  */
 export interface FormatSpec {
   id: FormatId;
   label: string;
   extensions: string[];
-  /** Spark SplatFileType string value. */
-  sparkType: 'ply' | 'spz' | 'splat' | 'ksplat' | 'rad' | 'pcsogszip';
-  /** Paged level-of-detail streaming (only RAD). */
-  paged: boolean;
-  /** Can carry spherical harmonics. */
-  sh: boolean;
   description: string;
 }
 
 export const FORMATS: FormatSpec[] = [
   {
-    id: 'rad',
-    label: 'RAD',
-    extensions: ['rad'],
-    sparkType: 'rad',
-    paged: true,
-    sh: true,
-    description: 'Spark level-of-detail streaming format. Shows the coarse scene first, then refines.',
-  },
-  {
-    id: 'splat',
-    label: 'SPLAT',
-    extensions: ['splat'],
-    sparkType: 'splat',
-    paged: false,
-    sh: false,
-    description: 'Compact 32-byte-per-splat format. Colour only, no spherical harmonics.',
-  },
-  {
-    id: 'ply',
-    label: 'PLY',
-    extensions: ['ply'],
-    sparkType: 'ply',
-    paged: false,
-    sh: true,
-    description: 'Standard 3DGS training output (Inria, gsplat, Lichtfeld, Nerfstudio).',
-  },
-  {
-    id: 'spz',
-    label: 'SPZ',
-    extensions: ['spz'],
-    sparkType: 'spz',
-    paged: false,
-    sh: true,
-    description: 'Niantic compressed splats. Small files, keeps spherical harmonics.',
-  },
-  {
-    id: 'ksplat',
-    label: 'KSPLAT',
-    extensions: ['ksplat'],
-    sparkType: 'ksplat',
-    paged: false,
-    sh: true,
-    description: 'mkkellogg GaussianSplats3D compressed format.',
-  },
-  {
-    id: 'sog',
-    label: 'SOG',
-    extensions: ['sog'],
-    sparkType: 'pcsogszip',
-    paged: false,
-    sh: true,
-    description: 'PlayCanvas / SuperSplat bundled SOG archive (single .sog file).',
+    id: 'ifc',
+    label: 'IFC',
+    extensions: ['ifc'],
+    description: 'Industry Foundation Classes (IFC2X3, IFC4, IFC4X3), the open BIM exchange format.',
   },
 ];
 
-/** Formats people commonly try that are *not* Gaussian splats, with a friendly explanation. */
+/** Same cap as the SpatialSense unified viewer for anonymous use (ANON_MAX_SIZE_MB). */
+export const MAX_IFC_MB = 300;
+export const MAX_IFC_BYTES = MAX_IFC_MB * 1024 * 1024;
+
+const OPENS = 'This viewer opens .ifc files.';
+
+/** Formats people commonly try that are not IFC, with a short, true explanation. */
 const KNOWN_UNSUPPORTED: Record<string, { title: string; hint: string }> = {
-  las: { title: 'LAS is a point cloud, not a Gaussian Splat', hint: 'Open LAS/LAZ files in the SpatialSense point cloud viewer.' },
-  laz: { title: 'LAZ is a point cloud, not a Gaussian Splat', hint: 'Open LAS/LAZ files in the SpatialSense point cloud viewer.' },
-  e57: { title: 'E57 is a laser-scan format, not a Gaussian Splat', hint: 'Convert scans to a point cloud viewer, or train a splat from imagery.' },
-  pcd: { title: 'PCD is a point cloud, not a Gaussian Splat', hint: 'Use a point cloud viewer for PCD data.' },
-  ifc: { title: 'IFC is a BIM model, not a Gaussian Splat', hint: 'Open IFC models in the SpatialSense BIM viewer.' },
-  glb: { title: 'GLB is a mesh model, not a Gaussian Splat', hint: 'Splat Studio opens .rad, .splat, .ply, .spz, .ksplat and .sog files.' },
-  gltf: { title: 'glTF is a mesh model, not a Gaussian Splat', hint: 'Splat Studio opens .rad, .splat, .ply, .spz, .ksplat and .sog files.' },
-  obj: { title: 'OBJ is a mesh model, not a Gaussian Splat', hint: 'Splat Studio opens .rad, .splat, .ply, .spz, .ksplat and .sog files.' },
-  radc: {
-    title: 'This is a RAD chunk, not the scene itself',
-    hint: 'Chunked RAD scenes (.rad header + .radc chunks) stream from a URL. Open the .rad header from its hosted URL, or export a single-file .rad.',
-  },
-  lcc: { title: 'LCC (XGRIDS) is not supported by the Spark renderer', hint: 'Export the scene as PLY or SPZ and open that instead.' },
-  zip: { title: 'ZIP archives are not opened directly', hint: 'Unzip first. A PlayCanvas SOG bundle should be opened as a single .sog file.' },
+  rvt: { title: 'RVT is a native Revit project, not IFC', hint: 'Export it from Revit as IFC (File → Export → IFC), then open the .ifc file.' },
+  rfa: { title: 'RFA is a Revit family, not IFC', hint: 'Export the model from Revit as IFC, then open the .ifc file.' },
+  dwg: { title: 'DWG is a CAD drawing, not a BIM model', hint: `${OPENS} Export BIM data from your authoring tool as IFC.` },
+  dxf: { title: 'DXF is a CAD drawing, not a BIM model', hint: `${OPENS} Export BIM data from your authoring tool as IFC.` },
+  nwd: { title: 'NWD is a Navisworks file, not IFC', hint: 'Export the models it contains as IFC from their authoring tools.' },
+  nwc: { title: 'NWC is a Navisworks cache, not IFC', hint: 'Export the source model as IFC from its authoring tool.' },
+  ifczip: { title: 'Compressed IFC (.ifczip) is not opened directly', hint: 'Unzip it first, then open the .ifc file inside.' },
+  ifcxml: { title: 'ifcXML is not supported here', hint: 'Export the model as a STEP-based .ifc file.' },
+  frag: { title: 'Fragments files are not opened directly', hint: OPENS },
+  glb: { title: 'GLB is a mesh model, not IFC', hint: `${OPENS} GLB has no BIM data to read.` },
+  gltf: { title: 'glTF is a mesh model, not IFC', hint: `${OPENS} glTF has no BIM data to read.` },
+  obj: { title: 'OBJ is a mesh model, not IFC', hint: `${OPENS} OBJ has no BIM data to read.` },
+  fbx: { title: 'FBX is a mesh model, not IFC', hint: `${OPENS} FBX has no BIM data to read.` },
+  skp: { title: 'SKP is a SketchUp model, not IFC', hint: 'Export it from SketchUp as IFC, then open the .ifc file.' },
+  las: { title: 'LAS is a point cloud, not a BIM model', hint: 'Open LAS/LAZ point clouds in SpatialSense.' },
+  laz: { title: 'LAZ is a point cloud, not a BIM model', hint: 'Open LAS/LAZ point clouds in SpatialSense.' },
+  e57: { title: 'E57 is a laser scan, not a BIM model', hint: 'Open E57 scans in SpatialSense.' },
+  pcd: { title: 'PCD is a point cloud, not a BIM model', hint: 'Open point clouds in SpatialSense.' },
+  splat: { title: 'This is a Gaussian Splat, not a BIM model', hint: 'Open Gaussian Splats in SpatialSense Splat Studio.' },
+  spz: { title: 'This is a Gaussian Splat, not a BIM model', hint: 'Open Gaussian Splats in SpatialSense Splat Studio.' },
+  ksplat: { title: 'This is a Gaussian Splat, not a BIM model', hint: 'Open Gaussian Splats in SpatialSense Splat Studio.' },
+  rad: { title: 'This is a Gaussian Splat, not a BIM model', hint: 'Open Gaussian Splats in SpatialSense Splat Studio.' },
+  sog: { title: 'This is a Gaussian Splat, not a BIM model', hint: 'Open Gaussian Splats in SpatialSense Splat Studio.' },
+  ply: { title: 'PLY is a point cloud or splat, not a BIM model', hint: OPENS },
+  zip: { title: 'ZIP archives are not opened directly', hint: 'Unzip first, then open the .ifc file inside.' },
 };
 
 export class UnsupportedFormatError extends Error {
@@ -120,47 +82,58 @@ export function formatForName(name: string): FormatSpec {
   if (known) throw new UnsupportedFormatError(known.title, known.hint);
   throw new UnsupportedFormatError(
     ext ? `.${ext} files can't be opened here` : "This file has no extension, so its format can't be identified",
-    `Splat Studio opens ${supportedExtensionsLabel()} Gaussian Splat files.`,
+    OPENS,
   );
 }
 
+/** Checked before a single byte is read: the whole file is held in memory for conversion. */
+export function checkSize(bytes: number): void {
+  if (bytes === 0) throw new UnsupportedFormatError('This file is empty', 'Choose a different file.');
+  if (bytes > MAX_IFC_BYTES) {
+    throw new UnsupportedFormatError(
+      `This IFC is larger than ${MAX_IFC_MB} MB`,
+      `Files up to ${MAX_IFC_MB} MB open in the browser. SpatialSense converts larger models once on the server and streams them.`,
+    );
+  }
+}
+
 export function supportedExtensionsLabel(): string {
-  const exts = FORMATS.flatMap((f) => f.extensions.map((e) => `.${e}`));
-  return `${exts.slice(0, -1).join(', ')} and ${exts[exts.length - 1]}`;
+  return FORMATS.flatMap((f) => f.extensions.map((e) => `.${e}`)).join(', ');
 }
 
 export const ACCEPT_ATTRIBUTE = FORMATS.flatMap((f) => f.extensions.map((e) => `.${e}`)).join(',');
 
+const ascii = (head: Uint8Array) => new TextDecoder('latin1').decode(head);
+
+/** IFC schema named in the STEP header's FILE_SCHEMA, upper-cased (IFC2X3, IFC4, IFC4X3_ADD2). */
+export function schemaFromHeader(head: Uint8Array): string | null {
+  const m = /FILE_SCHEMA\s*\(\s*\(\s*'([^']+)'/i.exec(ascii(head));
+  return m ? m[1]!.trim().toUpperCase() : null;
+}
+
+/** Short display name for a schema identifier: IFC4X3_ADD2 → IFC4X3. */
+export function schemaLabel(schema: string | null): string {
+  if (!schema) return '—';
+  const m = /^IFC(2X3|4X3|4)/i.exec(schema);
+  return m ? `IFC${m[1]!.toUpperCase()}` : schema;
+}
+
 /**
- * Cheap content sniffing for local files, to catch renamed or corrupt files before handing
- * them to Spark. It only rejects what is clearly wrong and lets anything ambiguous through.
+ * Cheap content sniffing before conversion, to catch renamed or corrupt files with a clear
+ * message instead of an importer stack trace. An IFC file is a STEP physical file
+ * (ISO 10303-21) whose header names an IFC schema.
  */
 export function sniffMismatch(spec: FormatSpec, head: Uint8Array): string | null {
-  const ascii = (n: number) => String.fromCharCode(...head.subarray(0, Math.min(n, head.length)));
-  const isGzip = head[0] === 0x1f && head[1] === 0x8b;
-  const isZip = head[0] === 0x50 && head[1] === 0x4b;
-  switch (spec.id) {
-    case 'ply':
-      if (!ascii(3).startsWith('ply')) return 'This file does not start with a PLY header.';
-      if (head.length > 64) {
-        const header = new TextDecoder().decode(head.subarray(0, Math.min(head.length, 16384)));
-        const end = header.indexOf('end_header');
-        if (end > 0 && !/property\s+\w+\s+(scale_0|f_dc_0|opacity)/.test(header.slice(0, end))) {
-          return 'This PLY has no Gaussian properties (scale, opacity, colour). It looks like a plain point cloud or mesh.';
-        }
-      }
-      return null;
-    case 'spz':
-      return isGzip || head.length < 2 ? null : 'SPZ files are gzip-compressed, but this file is not.';
-    case 'sog':
-      return isZip || head.length < 2 ? null : 'A .sog bundle is a ZIP archive, but this file is not.';
-    case 'splat':
-      if (ascii(3) === 'ply') return 'This is a PLY file with a .splat extension. Rename it to .ply.';
-      if (isGzip) return 'This looks gzip-compressed. Is it an .spz file?';
-      return null;
-    default:
-      return null;
+  if (spec.id !== 'ifc') return null;
+  const text = ascii(head);
+  // UTF-8 BOM and leading whitespace are tolerated
+  if (!/^(?:﻿|ï»¿)?\s*ISO-10303-21\s*;/.test(text)) {
+    return 'The file does not start with the ISO-10303-21 header every IFC (STEP) file has. It may be renamed or damaged.';
   }
+  const schema = schemaFromHeader(head);
+  if (!schema) return 'The header has no FILE_SCHEMA, so the IFC version cannot be identified.';
+  if (!/^IFC/i.test(schema)) return `The file is a STEP file for ${schema}, not an IFC model.`;
+  return null;
 }
 
 export function formatBytes(bytes: number | null | undefined): string {
@@ -181,37 +154,4 @@ export function formatCount(n: number | null | undefined): string {
   if (n >= 1e6) return `${(n / 1e6).toFixed(n >= 1e7 ? 0 : 1)}M`;
   if (n >= 1e3) return `${Math.round(n / 1e3)}K`;
   return String(n);
-}
-
-/** Number of Gaussians in a file, when it can be known from size or header alone. */
-export function splatCountFromHeader(spec: FormatSpec, sizeBytes: number | null, head: Uint8Array | null): number | null {
-  if (spec.id === 'splat' && sizeBytes && sizeBytes % 32 === 0) return sizeBytes / 32;
-  if (spec.id === 'ply' && head) {
-    const m = /element\s+vertex\s+(\d+)/.exec(new TextDecoder().decode(head.subarray(0, Math.min(head.length, 16384))));
-    return m ? Number(m[1]) : null;
-  }
-  return null;
-}
-
-/**
- * Spherical-harmonics degree from a file header, when the header says so; null = unknown.
- * PLY: count f_rest_* properties (9 → 1, 24 → 2, 45 → 3). SPZ: byte 12 of the gunzipped
- * header (pass the already-decompressed bytes). .splat never carries SH.
- */
-export function shDegreeFromHeader(spec: FormatSpec, head: Uint8Array | null): number | null {
-  if (spec.id === 'splat') return 0;
-  if (!head) return null;
-  if (spec.id === 'ply') {
-    const text = new TextDecoder().decode(head.subarray(0, Math.min(head.length, 16384)));
-    const end = text.indexOf('end_header');
-    if (end < 0) return null;
-    const rest = (text.slice(0, end).match(/property\s+\w+\s+f_rest_\d+/g) ?? []).length;
-    return rest >= 45 ? 3 : rest >= 24 ? 2 : rest >= 9 ? 1 : 0;
-  }
-  if (spec.id === 'spz') {
-    // NGSP magic, then version(u32), numPoints(u32), shDegree(u8)
-    if (head.length < 13 || head[0] !== 0x4e || head[1] !== 0x47 || head[2] !== 0x53 || head[3] !== 0x50) return null;
-    return head[12]!;
-  }
-  return null;
 }

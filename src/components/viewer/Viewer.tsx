@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 import type { Sample } from '../../content/samples';
-import { BACKGROUNDS, SplatStudioEngine } from '../../engine/spark/SplatStudioEngine';
-import { sizeBucket, splatBucket, track } from '../../growth/events';
+import { BACKGROUNDS, BimViewerEngine } from '../../engine/fragments/BimViewerEngine';
+import { sizeBucket, elementBucket, track } from '../../growth/events';
 import { type HealthInputs, motionFromStats } from '../../growth/healthReport';
 import { QUALITY_LEVELS } from '../../engine/rendering/quality';
 import { EngineContext, useEngineEvent, useFrameStats } from '../../hooks/useEngine';
@@ -13,7 +13,7 @@ import { LoadingVeil } from '../loading/LoadingVeil';
 import { PerfOverlay } from '../performance/PerfOverlay';
 import { BottomDock } from '../toolbar/BottomDock';
 import { exportCapture, type ProTool, ProToolGate, SceneReport, UseCasePrompt } from './GrowthPanels';
-import { phaseLabel, TopBar } from './TopBar';
+import { TopBar } from './TopBar';
 
 interface Props {
   source: SceneSource;
@@ -23,21 +23,17 @@ interface Props {
   onBack: () => void;
   onPickFile: () => void;
   onThumbnail: (key: string, dataUrl: string) => void;
-  onSceneFacts: (key: string, totalSplats: number | null) => void;
+  onSceneFacts: (key: string, elementCount: number | null) => void;
   /** Set when viewing a gallery sample (enables the sample → product prompt). */
   sample?: Sample;
-  /** When `source` is a fast preview: the full scene to stream in behind it. */
-  upgradeTo?: SceneSource;
-  /** Orientation for this scene (gallery samples know theirs). */
-  upright?: boolean;
 }
 
 let hintShownThisSession = false;
 
-export function Viewer({ source, sourceKey, preview, dragging, onBack, onPickFile, onThumbnail, onSceneFacts, sample, upgradeTo, upright: uprightProp }: Props) {
+export function Viewer({ source, sourceKey, preview, dragging, onBack, onPickFile, onThumbnail, onSceneFacts, sample }: Props) {
   const stageRef = useRef<HTMLDivElement>(null);
   const rootRef = useRef<HTMLDivElement>(null);
-  const [engine, setEngine] = useState<SplatStudioEngine | null>(null);
+  const [engine, setEngine] = useState<BimViewerEngine | null>(null);
   const [perfOpen, setPerfOpen] = useState(() => new URLSearchParams(location.search).has('perf'));
   const [inspectorOpen, setInspectorOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
@@ -54,10 +50,10 @@ export function Viewer({ source, sourceKey, preview, dragging, onBack, onPickFil
 
   // one engine per viewer session; scenes are swapped inside it
   useLayoutEffect(() => {
-    const e = new SplatStudioEngine(stageRef.current!);
+    const e = new BimViewerEngine(stageRef.current!);
     setEngine(e);
     if (import.meta.env.DEV || new URLSearchParams(location.search).has('debug')) {
-      (window as unknown as { __splatStudio?: SplatStudioEngine }).__splatStudio = e;
+      (window as unknown as { __bimViewer?: BimViewerEngine }).__bimViewer = e;
     }
     return () => {
       e.dispose();
@@ -67,17 +63,17 @@ export function Viewer({ source, sourceKey, preview, dragging, onBack, onPickFil
 
   const loadEv = useEngineEvent(engine, 'load', () => (engine ? { info: engine.info, load: engine.load } : null));
   const qualityEv = useEngineEvent(engine, 'quality', () => (engine ? { level: engine.quality, preset: engine.preset } : null));
-  const viewEv = useEngineEvent(engine, 'view', () => (engine ? { tool: engine.rig.tool, background: engine.background, upright: engine.upright, hideFloaters: engine.hideFloaters } : null));
+  const viewEv = useEngineEvent(engine, 'view', () => (engine ? { tool: engine.rig.tool, background: engine.background } : null));
+  const measureEv = useEngineEvent(engine, 'measurement', () => engine?.measureState ?? null);
   const info = loadEv?.info ?? null;
   const load = loadEv?.load ?? null;
   const quality: QualityLevel = qualityEv?.level ?? 'balanced';
   const tool: NavTool = viewEv?.tool ?? 'orbit';
   const background: BackgroundId = viewEv?.background ?? 'midnight';
-  const upright = viewEv?.upright ?? true;
-  const hideFloaters = viewEv?.hideFloaters ?? true;
   const phase = load?.phase ?? 'idle';
-  const interactive = phase === 'refining' || phase === 'ready';
-  const lowStats = useFrameStats(engine, 1000, phase === 'refining');
+  const interactive = phase === 'ready';
+  const lowStats = useFrameStats(engine, 1000, interactive);
+  const measuring = measureEv?.enabled ?? false;
 
   // Controls step back when you're just looking (Photos/TV-style): fade out after 2.6 s of
   // no input, return instantly on any pointer, touch, wheel or key. Never while a panel is open.
@@ -108,11 +104,11 @@ export function Viewer({ source, sourceKey, preview, dragging, onBack, onPickFil
     };
   }, [interactive, panelOpen, posterMode]);
 
-  // The reveal: when the first splats arrive the scene comes into focus under the dissolving veil.
+  // The reveal: when the first frame arrives the model comes into focus under the dissolving veil.
   const wasLoading = useRef(true);
   useEffect(() => {
     if (!load) return;
-    const loadingNow = !['refining', 'ready', 'idle', 'error'].includes(load.phase);
+    const loadingNow = !['ready', 'idle', 'error'].includes(load.phase);
     if (wasLoading.current && !loadingNow && load.phase !== 'error' && load.phase !== 'idle') {
       setRevealing(true);
       const id = window.setTimeout(() => setRevealing(false), 1400);
@@ -140,8 +136,15 @@ export function Viewer({ source, sourceKey, preview, dragging, onBack, onPickFil
     lastPhase.current = load.phase;
     const base = { format: info.format, size_bucket: sizeBucket(info.sizeBytes), source: sample ? 'sample' : info.sourceKind === 'file' ? 'local' : 'url', sample_id: sample?.id ?? null };
     if (load.phase === 'reading' && prev === 'idle') track('file_load_started', base);
-    if ((load.phase === 'refining' || load.phase === 'ready') && (prev !== 'refining' && prev !== 'ready')) {
-      track('file_loaded', { ...base, splat_bucket: splatBucket(info.totalSplats), first_light_ms: load.firstLightMs != null ? Math.round(load.firstLightMs) : null, lod_mode: info.lodMode, gpu_tier: engine?.gpu.tier ?? null });
+    if (load.phase === 'ready' && prev !== 'ready') {
+      track('file_loaded', {
+        ...base,
+        element_bucket: elementBucket(info.elementCount),
+        schema: info.schema,
+        first_light_ms: load.firstLightMs != null ? Math.round(load.firstLightMs) : null,
+        conversion_ms: info.conversionMs != null && !info.prebuilt ? Math.round(info.conversionMs) : null,
+        gpu_tier: engine?.gpu.tier ?? null,
+      });
     }
     if (load.phase === 'error') track('file_load_failed', { ...base, reason_code: (load.error?.title ?? 'unknown').toLowerCase().replace(/[^a-z]+/g, '_').slice(0, 40) });
   }, [info, load, sample, engine]);
@@ -153,8 +156,8 @@ export function Viewer({ source, sourceKey, preview, dragging, onBack, onPickFil
 
   // load whenever the source changes
   useEffect(() => {
-    if (engine) void engine.loadScene(source, { upgradeTo, upright: uprightProp });
-  }, [engine, source, upgradeTo, uprightProp]);
+    if (engine) void engine.loadScene(source);
+  }, [engine, source]);
 
   // thumbnails + scene facts back into the session library
   useEffect(() => {
@@ -168,8 +171,8 @@ export function Viewer({ source, sourceKey, preview, dragging, onBack, onPickFil
   }, [engine, sourceKey, onThumbnail]);
 
   useEffect(() => {
-    if (info?.totalSplats != null) onSceneFacts(sourceKey, info.totalSplats);
-  }, [info?.totalSplats, sourceKey, onSceneFacts]);
+    if (info?.elementCount != null) onSceneFacts(sourceKey, info.elementCount);
+  }, [info?.elementCount, sourceKey, onSceneFacts]);
 
   // first-visit navigation hint
   useEffect(() => {
@@ -229,6 +232,7 @@ export function Viewer({ source, sourceKey, preview, dragging, onBack, onPickFil
       if (k === 'o') return engine.setTool('orbit');
       if (k === 'g') return engine.setTool('pan');
       if (k === 'z') return engine.setTool('zoom');
+      if (k === 'm' && engine.load.phase === 'ready') return engine.measurement.setEnabled(!engine.measurement.active);
       if (k === 'p') return setPerfOpen((v) => !v);
       if (k === 'i') return setInspectorOpen((v) => !v);
       if (k === '+' || k === '=') return engine.nudge(0, 0, 0.7);
@@ -257,11 +261,6 @@ export function Viewer({ source, sourceKey, preview, dragging, onBack, onPickFil
         style={{ background: BACKGROUNDS[background].css }}
       >
         <div ref={stageRef} className={`viewer-stage${revealing ? ' focus-in' : ''}`} onPointerDown={() => setHint(false)} />
-        {load?.phase === 'refining' && (
-          <div className="refine-line" role="progressbar" aria-label={phaseLabel(load).text} aria-valuemin={0} aria-valuemax={100} aria-valuenow={load.bytesProgress != null ? Math.round(load.bytesProgress * 100) : undefined}>
-            <span style={load.bytesProgress != null && load.bytesProgress < 1 ? { transform: `scaleX(${Math.max(0.02, load.bytesProgress)})` } : undefined} className={load.bytesProgress != null && load.bytesProgress < 1 ? '' : 'shimmer'} />
-          </div>
-        )}
         <div className="vignette" />
 
         <LoadingVeil info={info} load={load} preview={preview} title={sample?.title} onRetry={onPickFile} onBack={onBack} />
@@ -270,7 +269,7 @@ export function Viewer({ source, sourceKey, preview, dragging, onBack, onPickFil
           title={sample?.title}
           info={info}
           load={load}
-          activeSplats={lowStats?.activeSplats ?? null}
+          triangles={lowStats?.triangles ?? null}
           fullscreen={fullscreen}
           perfOpen={perfOpen}
           inspectorOpen={inspectorOpen}
@@ -306,6 +305,13 @@ export function Viewer({ source, sourceKey, preview, dragging, onBack, onPickFil
           onFit={() => engine?.fitScene()}
           onFocus={() => engine?.focusCenter()}
           onReset={() => engine?.resetView()}
+          measuring={measuring}
+          measurementCount={measureEv?.lengths.length ?? 0}
+          onMeasure={() => {
+            engine?.measurement.setEnabled(!measuring);
+            setHint(false);
+          }}
+          onClearMeasurements={() => engine?.measurement.clear()}
           onCapture={() => {
             if (!engine || !info) return;
             void exportCapture(engine, info.name, watermark).then(() => flash(watermark ? 'Image saved · with SpatialSense mark' : 'Image saved'));
@@ -331,19 +337,25 @@ export function Viewer({ source, sourceKey, preview, dragging, onBack, onPickFil
           open={inspectorOpen}
           info={info}
           load={load}
-          upright={upright}
-          hideFloaters={hideFloaters}
-          onUpright={(v) => engine?.setUpright(v)}
-          onHideFloaters={(v) => {
-            engine?.setHideFloaters(v);
-            flash(v ? 'Floaters outside the scene hidden' : 'Showing every splat');
-          }}
           onClose={() => setInspectorOpen(false)}
         />
 
         {perfOpen && <PerfOverlay engine={engine} load={load} />}
 
-        {hint && (
+        {measuring && (
+          <div className="nav-hint glass" role="status" data-testid="measure-hint">
+            <span className="item">
+              <Icon name="ruler" /> {measureEv?.pending ? 'Click the second point' : 'Click two points on the model'}
+            </span>
+            <span className="item">Snaps to corners, edges and faces</span>
+            <span className="item">Esc to {measureEv?.pending ? 'cancel' : 'stop'}</span>
+            <button className="icon-btn" style={{ width: 28, height: 28 }} onClick={() => engine?.measurement.setEnabled(false)} aria-label="Stop measuring">
+              <Icon name="close" />
+            </button>
+          </div>
+        )}
+
+        {hint && !measuring && (
           <div className="nav-hint glass" role="note">
             <span className="item"><Icon name="mouse" /> Drag to orbit</span>
             <span className="item"><Icon name="hand" /> Right-drag to pan</span>
@@ -361,7 +373,7 @@ export function Viewer({ source, sourceKey, preview, dragging, onBack, onPickFil
           </div>
         )}
 
-        {dragging && <div className="drop-overlay">Drop to open a new scene</div>}
+        {dragging && <div className="drop-overlay">Drop to open a new model</div>}
 
         {helpOpen && <HelpCard onClose={() => setHelpOpen(false)} />}
       </div>
@@ -377,13 +389,14 @@ function HelpCard({ onClose }: { onClose: () => void }) {
     ['Focus surface', 'Double-click · C'],
     ['Fly', 'W A S D · Q E · arrows'],
     ['Fly faster', 'hold Shift'],
-    ['Fit scene', 'F'],
+    ['Fit model', 'F'],
     ['Reset camera', 'R'],
     ['Tools', 'O orbit · G pan · Z zoom'],
+    ['Measure distance', 'M · Esc to stop'],
     ['Quality', '1 – 4'],
     ['Background', 'B'],
     ['Performance overlay', 'P'],
-    ['Scene info', 'I'],
+    ['Model info', 'I'],
     ['Fullscreen', 'Shift F'],
     ['Library', 'Backspace'],
     ['Close panels', 'Esc'],

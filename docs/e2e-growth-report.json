@@ -1,5 +1,5 @@
 {
-  "when": "2026-11-07T14:53:41.919Z",
+  "when": "2026-11-26T13:23:23.408Z",
   "checks": [
     {
       "name": "home: hero heading visible",
@@ -7,14 +7,19 @@
       "detail": ""
     },
     {
-      "name": "home: live hero preview renders",
+      "name": "home: live hero model renders",
       "ok": true,
-      "detail": "first splats 3246 ms, 256009 splats, 8.2 MB fetched"
+      "detail": "Building-Architecture.ifc · first frame 305 ms · 1143 triangles"
     },
     {
-      "name": "home: SEO meta",
+      "name": "home: SEO meta + JSON-LD",
       "ok": true,
-      "detail": "Gaussian Splat Viewer: explore the world in 3D | SpatialSense"
+      "detail": "Free Online IFC Viewer: open BIM models in 3D | SpatialSense · WebSite, SoftwareApplication"
+    },
+    {
+      "name": "home: drag turns the hero model",
+      "ok": true,
+      "detail": "yaw 0.65 → -0.55"
     },
     {
       "name": "home: wheel over hero scrolls the page (not trapped)",
@@ -25,6 +30,11 @@
       "name": "home: collection mosaic shows a curated set",
       "ok": true,
       "detail": "10 cards"
+    },
+    {
+      "name": "home: compare slider shows the two discipline models",
+      "ok": true,
+      "detail": "/posters/compare-architecture.jpg + /posters/compare-structural.jpg"
     },
     {
       "name": "home: no sales form interrupting the page",
@@ -44,72 +54,57 @@
     {
       "name": "lead: hands off to spatialsense.app/free-trial with prefill + UTM",
       "ok": true,
-      "detail": "https://www.spatialsense.app/free-trial?utm_source=splat_studio&utm_medium=lead_form&utm_campaign=free_viewer&email=pm%40contractor.example&company=Example+Builders&role=contractor&capture_type=construction&offer=walkthrough"
+      "detail": "https://www.spatialsense.app/free-trial?utm_source=bim_viewer&utm_medium=lead_form&utm_campaign=free_viewer&email=pm%40contractor.example&company=Example+Builders&role=contractor&capture_type=construction&offer=walkthrough"
     },
     {
-      "name": "explore: public gallery has a curated collection (≥ 15 scenes)",
+      "name": "explore: gallery shows every sample",
       "ok": true,
-      "detail": "15 cards"
+      "detail": "17 cards"
     },
     {
-      "name": "explore: category tabs filter the collection",
+      "name": "explore: category tabs filter the collection (only populated ones shown)",
       "ok": true,
-      "detail": "9 tabs · Vehicles shows 3"
+      "detail": "7 tabs (ALL17, ARCHITECTURE5, STRUCTURE2, SERVICES3, INFRASTRUCTURE6, LANDSCAPE2, COMPONENTS2) · Infrastructure shows 6"
     },
     {
-      "name": "credits: every public scene credited with author + licence",
+      "name": "credits: every sample credited with author, licence, source and schema",
       "ok": true,
-      "detail": "15 rows"
+      "detail": "17 rows"
     },
     {
-      "name": "explore: internal mode adds unlicensed scenes, clearly labelled",
+      "name": "sample: pre-converted model opens fast, without converting in the browser",
       "ok": true,
-      "detail": "19 cards"
+      "detail": "Advanced Project: 3.3 MB .frag (IFC 42 MB) · first frame 797 ms (wall 924 ms)"
     },
     {
-      "name": "sample: fast preview is explorable while full detail streams",
+      "name": "sample: per-model SEO meta, OG image and 3DModel JSON-LD",
       "ok": true,
-      "detail": "first splats 3700 ms · 375,000 splats · phase refining"
-    },
-    {
-      "name": "sample: full scene replaces the preview in place",
-      "ok": true,
-      "detail": "6,956,285 splats · full detail at 54920 ms (wall 55090 ms)"
-    },
-    {
-      "name": "sample: swap keeps the visitor's camera",
-      "ok": true,
-      "detail": "Δyaw 1.36e-3 rad · Δdistance 0.000%"
-    },
-    {
-      "name": "sample: per-scene SEO meta + OG image",
-      "ok": true,
-      "detail": "Steel-frame construction site · Gaussian Splat | SpatialSense"
+      "detail": "Advanced Project: IFC2X3 sample model | SpatialSense BIM Viewer"
     },
     {
       "name": "scene report: shows measured facts",
       "ok": true,
-      "detail": "Splats | 6,956,285 | File size | 212 MB | Format | SPLAT | Colour | Base colour only"
+      "detail": "File size | 42 MB | IFC schema | IFC2X3 | Elements | 1,775 | Storeys | 10 | Categories | 14 | Conversion (at build)"
     },
     {
-      "name": "scene report: recommends RAD + keeping colour for this .splat",
+      "name": "scene report: a 44 MB IFC is pointed to server conversion in SpatialSense",
       "ok": true,
       "detail": ""
     },
     {
       "name": "scene report: CTA tagged health_report",
       "ok": true,
-      "detail": "https://www.spatialsense.app/?utm_source=splat_studio&utm_medium=health_report&utm_campaign=free_viewer"
+      "detail": "https://www.spatialsense.app/?utm_source=bim_viewer&utm_medium=health_report&utm_campaign=free_viewer"
     },
     {
-      "name": "pro tool gate explains the SpatialSense feature",
+      "name": "pro tool gate names the tool and what it does in SpatialSense",
       "ok": true,
-      "detail": "Overlay your BIM and CAD"
+      "detail": "Model tree (Explorer) / "
     },
     {
       "name": "capture: exports a PNG of the current view",
       "ok": true,
-      "detail": "construction-spatialsense.png · 2880×1800 · 2782 KB"
+      "detail": "AdvancedProject-spatialsense.png · 2160×1350 · 180 KB"
     },
     {
       "name": "sample → product prompt appears after exploring (not before)",
@@ -117,14 +112,19 @@
       "detail": ""
     },
     {
-      "name": "gallery scene: BMW opens in 3D with its author + licence credited",
+      "name": "gallery model: Tall Building opens in 3D with its author + licence credited",
       "ok": true,
-      "detail": "BMW M235i · roman-apollo · MIT"
+      "detail": "Tall Building · André Wisén · MIT"
+    },
+    {
+      "name": "/view without a file explains and offers to open one",
+      "ok": true,
+      "detail": ""
     },
     {
       "name": "analytics: funnel events recorded",
       "ok": true,
-      "detail": "file_load_started, file_loaded, scene_health_report_viewed, capture_exported"
+      "detail": "file_load_started, file_loaded, scene_health_report_viewed, capture_exported, sample_gallery_viewed"
     },
     {
       "name": "analytics: no file names, emails or company in any payload",
@@ -132,7 +132,12 @@
       "detail": "10 events checked"
     },
     {
-      "name": "mobile: poster-only hero (no splat download), no horizontal overflow",
+      "name": "mobile: poster-only hero (no model download), no horizontal overflow",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "mobile: viewer opens a sample",
       "ok": true,
       "detail": ""
     },

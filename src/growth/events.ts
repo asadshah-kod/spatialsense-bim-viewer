@@ -24,12 +24,12 @@ type Primitive = string | number | boolean | null;
 export type EventProps = Record<string, Primitive>;
 
 const ALLOWED_KEYS = new Set([
-  'page', 'entry', 'category_filter', 'sample_id', 'category', 'format', 'size_bucket', 'splat_bucket',
-  'source', 'first_light_ms', 'lod_mode', 'gpu_tier', 'reason_code', 'recommendations', 'cta_id',
-  'placement', 'offer_id', 'role', 'capture_type', 'watermark', 'quality',
+  'page', 'entry', 'category_filter', 'sample_id', 'category', 'format', 'size_bucket', 'element_bucket',
+  'schema', 'source', 'first_light_ms', 'conversion_ms', 'gpu_tier', 'reason_code', 'recommendations', 'cta_id',
+  'placement', 'offer_id', 'role', 'capture_type', 'watermark', 'quality', 'tool',
 ]);
 
-const FILE_EXT = /\.(rad|radc|splat|ply|spz|ksplat|sog|las|laz|e57|pcd|ifc|glb|gltf|obj|zip|json|png|jpe?g|webp)$/i;
+const FILE_EXT = /\.(ifc|ifczip|ifcxml|frag|rvt|rfa|dwg|dxf|nwd|nwc|skp|fbx|las|laz|e57|pcd|ply|splat|spz|rad|glb|gltf|obj|zip|json|png|jpe?g|webp)$/i;
 
 export function sizeBucket(bytes: number | null | undefined): string {
   if (bytes == null) return 'unknown';
@@ -37,9 +37,10 @@ export function sizeBucket(bytes: number | null | undefined): string {
   return mb < 10 ? '<10MB' : mb < 100 ? '<100MB' : mb < 1024 ? '<1GB' : '>=1GB';
 }
 
-export function splatBucket(n: number | null | undefined): string {
+/** Elements with geometry in the model. */
+export function elementBucket(n: number | null | undefined): string {
   if (n == null) return 'unknown';
-  return n < 500_000 ? '<0.5M' : n < 2e6 ? '<2M' : n < 10e6 ? '<10M' : '>=10M';
+  return n < 1_000 ? '<1K' : n < 10_000 ? '<10K' : n < 100_000 ? '<100K' : '>=100K';
 }
 
 /** Drop anything not allow-listed, and any string that looks like a path, URL, file name or email. */

@@ -23,7 +23,7 @@ export function Explore({ library, onOpenLocal, onOpenFile }: { library: Library
           <p className="kicker">Gallery</p>
           <h1>Explore in 3D.</h1>
           <p>
-            {samples.length} scenes, from objects and art to whole streets. Every one is live: click to step inside. Or{' '}
+            {samples.length} IFC models, from buildings to bridges, roads and rail. Each one opens live in 3D. Or{' '}
             <a
               href="#open"
               style={{ color: 'var(--fg)' }}
@@ -39,13 +39,13 @@ export function Explore({ library, onOpenLocal, onOpenFile }: { library: Library
         </header>
         {internal && (
           <div className="internal-banner" role="note">
-            Internal mode: also showing public scenes with no stated asset licence. Don't use them in marketing.
+            Internal mode: also showing public models with no stated licence. Don't use them in marketing.
           </div>
         )}
         <Gallery samples={samples} placement="gallery" onFilter={(c) => track('sample_gallery_viewed', { category_filter: c })} />
         <p className="mosaic-foot">
-          <span>Scenes are shown under their authors' licences.</span>
-          <AppLink to="/credits">Scene credits and licences</AppLink>
+          <span>Models are shown under their authors' licences.</span>
+          <AppLink to="/credits">Model credits and licences</AppLink>
         </p>
 
         {localEntries.length > 0 && (
@@ -90,7 +90,7 @@ export function Walkthrough() {
   );
 }
 
-/** Attribution for every scene shown (CC BY requires credit; we credit everything). */
+/** Attribution for every model shown (CC BY requires credit; we credit everything). */
 export function Credits() {
   useEffect(() => track('landing_page_viewed', { page: 'credits' }), []);
   const rows = SAMPLES.filter((s) => s.tier !== 'internal' || internalSamplesEnabled());
@@ -99,18 +99,18 @@ export function Credits() {
       <div className="site-wrap">
         <header className="explore-head">
           <p className="kicker">Credits</p>
-          <h1>Scene credits.</h1>
-          <p>Every gallery scene is shown under its author's licence. Thank you to the people who captured and shared them.</p>
+          <h1>Model credits.</h1>
+          <p>Every gallery model is shown under its author's licence. For fast loading, each is converted from its original IFC to That Open Fragments; the original files are linked below, unchanged. Thank you to the people who created and shared them.</p>
         </header>
         <div style={{ overflowX: 'auto' }}>
           <table className="credits">
             <thead>
               <tr>
-                <th>Scene</th>
+                <th>Model</th>
                 <th>Author</th>
                 <th>Licence</th>
                 <th>Source</th>
-                <th>Splats</th>
+                <th>Schema · elements</th>
               </tr>
             </thead>
             <tbody>
@@ -126,16 +126,21 @@ export function Credits() {
                     <a href={s.credit.sourceUrl} target="_blank" rel="noopener noreferrer">
                       {new URL(s.credit.sourceUrl).hostname.replace(/^www\./, '')}
                     </a>
+                    <div className="tier">
+                      <a href={s.originalUrl}>Original IFC</a> · {formatBytes(s.sizeBytes)}
+                    </div>
                     <div className="tier">{s.tier === 'A' ? 'Attribution verified at source' : s.tier === 'B' ? 'Licence as declared by the uploader' : 'Internal only · no licence stated'}</div>
                   </td>
-                  <td style={{ fontVariantNumeric: 'tabular-nums' }}>{s.splatCount ? formatCount(s.splatCount) : '—'}</td>
+                  <td style={{ fontVariantNumeric: 'tabular-nums' }}>
+                    {s.schema} · {formatCount(s.elementCount)}
+                  </td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
         <p className="mosaic-foot">
-          <span>Captured something you'd like featured, or need a credit corrected?</span>
+          <span>Created something you'd like featured, or need a credit corrected?</span>
           <a href="https://kodifly.com" target="_blank" rel="noopener noreferrer">Contact Kodifly</a>
         </p>
       </div>

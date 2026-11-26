@@ -1,107 +1,104 @@
 import { describe, expect, it } from 'vitest';
 
-import { extensionOf, FORMATS, formatBytes, formatForName, shDegreeFromHeader, sniffMismatch, splatCountFromHeader, supportedExtensionsLabel, UnsupportedFormatError } from './formats';
+import { checkSize, extensionOf, formatBytes, formatForName, MAX_IFC_BYTES, schemaFromHeader, schemaLabel, sniffMismatch, UnsupportedFormatError } from './formats';
+import { describeLoadError, resolveFormat } from './sceneSource';
 
 const bytes = (s: string) => new TextEncoder().encode(s);
+const ifcHeader = (schema: string) =>
+  bytes(`ISO-10303-21;\nHEADER;\nFILE_DESCRIPTION(('ViewDefinition [CoordinationView]'),'2;1');\nFILE_NAME('a.ifc','2024-01-01T00:00:00',(''),(''),'','','');\nFILE_SCHEMA(('${schema}'));\nENDSEC;\nDATA;\n`);
+const IFC = formatForName('model.ifc');
 
 describe('format registry', () => {
-  it('maps every supported extension to a Spark file type', () => {
-    expect(formatForName('scene.rad').sparkType).toBe('rad');
-    expect(formatForName('Scene.SPLAT').sparkType).toBe('splat');
-    expect(formatForName('point_cloud.ply').sparkType).toBe('ply');
-    expect(formatForName('a.spz').sparkType).toBe('spz');
-    expect(formatForName('a.ksplat').sparkType).toBe('ksplat');
-    expect(formatForName('bundle.sog').sparkType).toBe('pcsogszip');
+  it('opens .ifc only, case-insensitively, ignoring query strings', () => {
+    expect(formatForName('Model.IFC').id).toBe('ifc');
+    expect(extensionOf('/a/b/test.Ifc?x=1#y')).toBe('ifc');
+    expect(extensionOf('noextension')).toBe('');
   });
 
-  it('reads extensions from URLs with query strings', () => {
-    expect(extensionOf('https://x.test/a/b/scene-lod.rad?X-Goog-Signature=abc#frag')).toBe('rad');
-    expect(extensionOf('noext')).toBe('');
-  });
-
-  it('only RAD is paged', () => {
-    expect(FORMATS.filter((f) => f.paged).map((f) => f.id)).toEqual(['rad']);
-  });
-
-  it('explains known non-splat formats', () => {
-    expect(() => formatForName('site.las')).toThrow(UnsupportedFormatError);
-    try {
-      formatForName('site.las');
-    } catch (e) {
-      expect((e as UnsupportedFormatError).title).toMatch(/point cloud/i);
+  it('explains common non-IFC files truthfully instead of trying to open them', () => {
+    for (const [name, title] of [
+      ['house.rvt', /Revit/],
+      ['plan.dwg', /CAD drawing/],
+      ['federated.nwd', /Navisworks/],
+      ['car.glb', /mesh/],
+      ['scan.las', /point cloud/],
+      ['capture.splat', /Gaussian Splat/],
+      ['model.ifczip', /Compressed IFC/],
+      ['model.frag', /Fragments/],
+    ] as const) {
+      expect(() => formatForName(name)).toThrow(UnsupportedFormatError);
+      expect(() => formatForName(name)).toThrow(title);
     }
-    expect(() => formatForName('scene-lod-1.radc')).toThrow(/chunk/i);
-    expect(() => formatForName('model.ifc')).toThrow(/BIM/);
-  });
-
-  it('rejects unknown extensions with the supported list', () => {
-    try {
-      formatForName('thing.xyz');
-      throw new Error('should have thrown');
-    } catch (e) {
-      expect((e as UnsupportedFormatError).hint).toContain(supportedExtensionsLabel());
-    }
+    expect(() => formatForName('notes.txt')).toThrow(/\.txt files can't be opened/);
+    expect(() => formatForName('README')).toThrow(/no extension/);
   });
 });
 
-describe('content sniffing', () => {
-  const ply = formatForName('a.ply');
-  it('accepts a Gaussian PLY header', () => {
-    const head = bytes('ply\nformat binary_little_endian 1.0\nelement vertex 10\nproperty float x\nproperty float scale_0\nproperty float opacity\nend_header\n');
-    expect(sniffMismatch(ply, head)).toBeNull();
+describe('IFC header sniffing', () => {
+  it('accepts a STEP header with an IFC FILE_SCHEMA and reads the schema', () => {
+    for (const schema of ['IFC2X3', 'IFC4', 'IFC4X3_ADD2']) {
+      expect(sniffMismatch(IFC, ifcHeader(schema))).toBeNull();
+      expect(schemaFromHeader(ifcHeader(schema))).toBe(schema);
+    }
+    expect(schemaFromHeader(ifcHeader('ifc4'))).toBe('IFC4');
   });
-  it('rejects a plain point-cloud PLY', () => {
-    const head = bytes('ply\nformat ascii 1.0\nelement vertex 1\nproperty float x\nproperty float y\nproperty float z\nend_header\n0 0 0\n');
-    expect(sniffMismatch(ply, head)).toMatch(/no Gaussian properties/);
+
+  it('tolerates a UTF-8 BOM and leading whitespace', () => {
+    const withBom = new Uint8Array([0xef, 0xbb, 0xbf, ...bytes('\n  '), ...ifcHeader('IFC4')]);
+    expect(sniffMismatch(IFC, withBom)).toBeNull();
   });
-  it('rejects non-PLY bytes', () => {
-    expect(sniffMismatch(ply, bytes('LASF....'))).toMatch(/PLY header/);
+
+  it('rejects files without the ISO-10303-21 magic', () => {
+    expect(sniffMismatch(IFC, bytes('PK\u0003\u0004 zipped'))).toMatch(/ISO-10303-21/);
+    expect(sniffMismatch(IFC, bytes('ply\nformat binary_little_endian 1.0'))).toMatch(/ISO-10303-21/);
   });
-  it('spots a PLY renamed to .splat', () => {
-    expect(sniffMismatch(formatForName('a.splat'), bytes('ply\n'))).toMatch(/Rename it to \.ply/);
+
+  it('rejects STEP files that are not IFC, or name no schema', () => {
+    expect(sniffMismatch(IFC, bytes('ISO-10303-21;\nHEADER;\nENDSEC;'))).toMatch(/FILE_SCHEMA/);
+    expect(sniffMismatch(IFC, ifcHeader('AP214_AUTOMOTIVE_DESIGN'))).toMatch(/not an IFC model/);
   });
-  it('requires gzip for SPZ and zip for SOG', () => {
-    expect(sniffMismatch(formatForName('a.spz'), new Uint8Array([0x1f, 0x8b, 8]))).toBeNull();
-    expect(sniffMismatch(formatForName('a.spz'), bytes('nope'))).toMatch(/gzip/);
-    expect(sniffMismatch(formatForName('a.sog'), new Uint8Array([0x50, 0x4b, 3, 4]))).toBeNull();
+
+  it('labels schemas compactly', () => {
+    expect(schemaLabel('IFC4X3_ADD2')).toBe('IFC4X3');
+    expect(schemaLabel('IFC2X3')).toBe('IFC2X3');
+    expect(schemaLabel('IFC4')).toBe('IFC4');
+    expect(schemaLabel(null)).toBe('—');
   });
 });
 
-describe('formatBytes', () => {
-  it('formats human sizes', () => {
-    expect(formatBytes(512)).toBe('512 B');
-    expect(formatBytes(4_025_604)).toBe('3.8 MB');
-    expect(formatBytes(645_971_032)).toBe('616 MB');
+describe('size cap (300 MB, as the SpatialSense unified viewer)', () => {
+  it('allows exactly the cap and rejects one byte more, or an empty file', () => {
+    expect(() => checkSize(MAX_IFC_BYTES)).not.toThrow();
+    expect(() => checkSize(MAX_IFC_BYTES + 1)).toThrow(/larger than 300 MB/);
+    expect(() => checkSize(0)).toThrow(/empty/);
+  });
+
+  it('is checked before a single byte of the file is read', async () => {
+    let read = false;
+    const file = { name: 'huge.ifc', size: MAX_IFC_BYTES + 1, slice: () => ((read = true), new Blob()) } as unknown as File;
+    await expect(resolveFormat({ kind: 'file', file })).rejects.toThrow(/300 MB/);
+    expect(read).toBe(false);
+  });
+
+  it('sniffs local files and returns the schema', async () => {
+    const file = new File([ifcHeader('IFC2X3')], 'house.ifc');
+    await expect(resolveFormat({ kind: 'file', file })).resolves.toMatchObject({ schema: 'IFC2X3' });
+    const renamed = new File([bytes('not a model')], 'renamed.ifc');
+    await expect(resolveFormat({ kind: 'file', file: renamed })).rejects.toThrow(/valid IFC/);
+  });
+});
+
+describe('errors and formatting', () => {
+  it('turns failures into actionable messages', () => {
+    expect(describeLoadError(new Error('HTTP 404 fetching /x.frag')).title).toMatch(/download/);
+    expect(describeLoadError(new RangeError('Array buffer allocation failed')).title).toMatch(/memory/);
+    expect(describeLoadError(new Error('The converted model has no renderable geometry.')).title).toMatch(/no 3D geometry/);
+    expect(describeLoadError(new Error('web-ifc: bad line')).title).toMatch(/couldn't be converted/);
+  });
+
+  it('formats byte sizes', () => {
     expect(formatBytes(null)).toBe('—');
-  });
-});
-
-describe('splat counts from file facts', () => {
-  it('derives .splat counts from size and PLY counts from the header', () => {
-    expect(splatCountFromHeader(formatForName('a.splat'), 22_735_328, null)).toBe(710_479);
-    expect(splatCountFromHeader(formatForName('a.ply'), 1, new TextEncoder().encode('ply\nformat binary_little_endian 1.0\nelement vertex 1234567\n'))).toBe(1_234_567);
-    expect(splatCountFromHeader(formatForName('a.spz'), 100, null)).toBeNull();
-  });
-});
-
-describe('spherical-harmonics detection from headers', () => {
-  const plyWith = (rest: number) =>
-    new TextEncoder().encode(`ply\nformat binary_little_endian 1.0\nelement vertex 3\nproperty float x\n${Array.from({ length: rest }, (_, i) => `property float f_rest_${i}\n`).join('')}end_header\n`);
-  it('counts PLY f_rest properties', () => {
-    const ply = formatForName('a.ply');
-    expect(shDegreeFromHeader(ply, plyWith(0))).toBe(0);
-    expect(shDegreeFromHeader(ply, plyWith(9))).toBe(1);
-    expect(shDegreeFromHeader(ply, plyWith(24))).toBe(2);
-    expect(shDegreeFromHeader(ply, plyWith(45))).toBe(3);
-  });
-  it('reads the SPZ header (decompressed)', () => {
-    const hdr = new Uint8Array(16);
-    hdr.set([0x4e, 0x47, 0x53, 0x50, 2, 0, 0, 0]);
-    hdr[12] = 2;
-    expect(shDegreeFromHeader(formatForName('a.spz'), hdr)).toBe(2);
-    expect(shDegreeFromHeader(formatForName('a.spz'), new Uint8Array([1, 2, 3]))).toBeNull();
-  });
-  it('knows .splat has no SH', () => {
-    expect(shDegreeFromHeader(formatForName('a.splat'), null)).toBe(0);
+    expect(formatBytes(1024)).toBe('1.0 KB');
+    expect(formatBytes(300 * 1048576)).toBe('300 MB');
   });
 });

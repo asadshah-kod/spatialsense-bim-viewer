@@ -6,37 +6,15 @@ import { Home } from './components/site/Home';
 import { SiteNav } from './components/site/SiteChrome';
 import { Viewer } from './components/viewer/Viewer';
 import { sampleById } from './content/samples';
-import { ACCEPT_ATTRIBUTE, extensionOf, formatForName, UnsupportedFormatError } from './engine/loaders/formats';
+import { jsonLdFor, pageSeo, siteOrigin } from './content/seo';
+import { ACCEPT_ATTRIBUTE, checkSize, formatForName, MAX_IFC_MB, UnsupportedFormatError } from './engine/loaders/formats';
 import { sizeBucket, track } from './growth/events';
 import { useFileDrop } from './hooks/useFileDrop';
 import { useSceneLibrary } from './hooks/useSceneLibrary';
 import { applyMeta, navigate, type Route, routePath, useRoute } from './router';
 import type { SceneSource } from './types/scene';
 
-const SITE_DESC = 'Open Gaussian Splat files (.rad, .splat, .ply, .spz, .ksplat, .sog) in your browser. No account, no installation; local files stay on your device.';
-
-function metaFor(route: Route): { title: string; description: string; image?: string } {
-  switch (route.name) {
-    case 'home':
-      return { title: 'Gaussian Splat Viewer: explore the world in 3D | SpatialSense', description: SITE_DESC, image: '/posters/bmw-m235.jpg' };
-    case 'explore':
-      return { title: 'Gallery: Gaussian Splat scenes in 3D | SpatialSense', description: 'Explore objects, art, architecture, vehicles, nature and cities captured as Gaussian Splats, live in your browser.', image: '/posters/angel.jpg' };
-    case 'sample': {
-      const s = sampleById(route.id);
-      return s
-        ? { title: `${s.title} · Gaussian Splat | SpatialSense`, description: s.description, image: s.poster }
-        : { title: 'Scene not found | SpatialSense', description: SITE_DESC };
-    }
-    case 'walkthrough':
-      return { title: 'Get a SpatialSense walkthrough', description: 'See your project in SpatialSense: sharing, BIM overlay, measurement and progress tracking.' };
-    case 'credits':
-      return { title: 'Scene credits | SpatialSense', description: 'Authors and licences of the Gaussian Splat scenes in the SpatialSense gallery.' };
-    case 'view':
-      return { title: 'Viewer | SpatialSense Splat Studio', description: SITE_DESC };
-    default:
-      return { title: 'Page not found | SpatialSense', description: SITE_DESC };
-  }
-}
+const SITE_URL = siteOrigin(import.meta.env.VITE_SITE_URL);
 
 export function App() {
   const route = useRoute();
@@ -46,7 +24,7 @@ export function App() {
   const picker = useRef<HTMLInputElement>(null);
   const { remember, update } = library;
 
-  useEffect(() => applyMeta(metaFor(route), routePath(route)), [route]);
+  useEffect(() => applyMeta(pageSeo(route), routePath(route), SITE_URL, jsonLdFor(route, SITE_URL)), [route]);
 
   const openLocal = useCallback(
     (source: SceneSource) => {
@@ -63,18 +41,13 @@ export function App() {
       for (const file of files) {
         try {
           const spec = formatForName(file.name);
+          checkSize(file.size);
           track('file_load_started', { format: spec.id, size_bucket: sizeBucket(file.size), source: how });
           openLocal({ kind: 'file', file });
           return;
         } catch (e) {
           if (e instanceof UnsupportedFormatError && !firstError) firstError = e;
         }
-      }
-      if (files.some((f) => extensionOf(f.name) === 'radc')) {
-        firstError = new UnsupportedFormatError(
-          'Chunked RAD scenes stream from a URL',
-          'Dropping .radc chunks from disk is not supported by Spark. Open the hosted .rad URL, or export a single-file .rad.',
-        );
       }
       track('file_load_failed', { reason_code: 'unsupported_format', source: how });
       setSiteError(firstError ? { title: firstError.title, hint: firstError.hint } : { title: "That file can't be opened" });
@@ -86,12 +59,7 @@ export function App() {
   const dragging = useFileDrop((f) => openFiles(f, 'drop'));
   const openPicker = useCallback(() => picker.current?.click(), []);
   const onThumbnail = useCallback((key: string, dataUrl: string) => update(key, { thumbnail: dataUrl }), [update]);
-  const onSceneFacts = useCallback((key: string, totalSplats: number | null) => update(key, { totalSplats }), [update]);
-
-  // /view without a file (reload, shared link): there's nothing local to show, go home
-  useEffect(() => {
-    if (route.name === 'view' && !local) navigate('/', { replace: true });
-  }, [route.name, local]);
+  const onSceneFacts = useCallback((key: string, elementCount: number | null) => update(key, { elementCount }), [update]);
 
   let page: ReactNode;
   if (route.name === 'sample') {
@@ -100,9 +68,7 @@ export function App() {
     page = sample ? (
       <Viewer
         key={`sample:${sample.id}:${variant ?? ''}`}
-        source={variant !== 'full' && sample.preview ? sample.preview : sample.source}
-        upgradeTo={variant === 'preview' || variant === 'full' || !sample.preview ? undefined : sample.source}
-        upright={sample.upright ?? true}
+        source={sample.source}
         sourceKey={`sample:${sample.id}`}
         preview={sample.poster}
         dragging={dragging}
@@ -114,7 +80,7 @@ export function App() {
       />
     ) : (
       <SitePage onOpenFile={openPicker} dragging={dragging} error={siteError} route={route}>
-        <NotFound what="That scene isn't in the gallery." />
+        <NotFound what="That model isn't in the gallery." />
       </SitePage>
     );
   } else if (route.name === 'view' && local) {
@@ -135,6 +101,7 @@ export function App() {
   } else {
     page = (
       <SitePage onOpenFile={openPicker} dragging={dragging} error={siteError} route={route}>
+        {route.name === 'view' && <OpenModel onOpenFile={openPicker} />}
         {route.name === 'home' && <Home onOpenFile={openPicker} />}
         {route.name === 'explore' && <Explore library={library.entries} onOpenLocal={openLocal} onOpenFile={openPicker} />}
         {route.name === 'walkthrough' && <Walkthrough />}
@@ -182,11 +149,26 @@ function SitePage({ children, onOpenFile, dragging, error, route }: { children: 
       {dragging && (
         <div className="site-drop">
           <div>
-            Drop to open your Gaussian Splat
+            Drop to open your IFC model
             <small>It stays on your device.</small>
           </div>
         </div>
       )}
+    </div>
+  );
+}
+
+/** /view without a file (reload, shared link): nothing local to show, so offer to open one. Same layout as NotFound. */
+function OpenModel({ onOpenFile }: { onOpenFile: () => void }) {
+  return (
+    <div className="site-wrap">
+      <section className="sect" style={{ paddingTop: 80 }}>
+        <h2>Open an IFC model.</h2>
+        <p className="lede">IFC2X3, IFC4 and IFC4X3 files up to {MAX_IFC_MB} MB. The file is converted and shown in this browser and never uploaded.</p>
+        <button className="b primary" style={{ marginTop: 24 }} onClick={onOpenFile}>
+          Open your file
+        </button>
+      </section>
     </div>
   );
 }
@@ -196,7 +178,7 @@ function NotFound({ what }: { what: string }) {
     <div className="site-wrap">
       <section className="sect" style={{ paddingTop: 80 }}>
         <h2>{what}</h2>
-        <p className="lede">Try the gallery, or open a Gaussian Splat from your computer.</p>
+        <p className="lede">Try the gallery, or open an IFC model from your computer.</p>
         <button className="b primary" style={{ marginTop: 24 }} onClick={() => navigate('/explore')}>
           Explore the gallery
         </button>
@@ -212,7 +194,7 @@ class ErrorBoundary extends Component<{ children: ReactNode }, { error: Error | 
     return { error };
   }
   componentDidCatch(error: Error, info: ErrorInfo) {
-    console.error('[splat-studio] render error', error, info.componentStack);
+    console.error('[bim-viewer] render error', error, info.componentStack);
   }
   render() {
     if (!this.state.error) return this.props.children;

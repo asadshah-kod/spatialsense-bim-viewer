@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 import { HERO_SAMPLE_ID, SAMPLES, type Sample, visibleSamples } from '../../content/samples';
+import { MAX_IFC_MB } from '../../engine/loaders/formats';
 import { track } from '../../growth/events';
 import { spatialSenseUrl } from '../../growth/links';
 import { navigate, navigateWithTransition } from '../../router';
@@ -10,11 +11,13 @@ import { Gallery } from './Gallery';
 import { HeroScene, offsetWithin } from './HeroScene';
 import { AppLink, Reveal, SiteFooter } from './SiteChrome';
 
+const STORY_SAMPLE_ID = 'infra-bridge';
+
 const PRO: { icon: IconName; title: string; body: string }[] = [
   { icon: 'share', title: 'Share with anyone', body: 'Send a link clients open on any device. No app, no account on their side.' },
   { icon: 'compare', title: 'Compare over time', body: 'Line up captures from different visits and see exactly what changed.' },
-  { icon: 'building', title: 'Overlay BIM and CAD', body: 'Check what was built against what was designed, in one view.' },
-  { icon: 'ruler', title: 'Measure and track progress', body: 'Measure on the capture and keep the whole team on one record.' },
+  { icon: 'building', title: 'Overlay IFC on the site', body: 'Line the model up with drone and laser captures, and check what was built against what was designed.' },
+  { icon: 'ruler', title: 'Measure and track progress', body: 'Measure on models and captures, and keep the whole team on one record.' },
 ];
 
 function SceneLink({ sample, children }: { sample: Sample; children: React.ReactNode }) {
@@ -36,8 +39,10 @@ function SceneLink({ sample, children }: { sample: Sample; children: React.React
 export function Home({ onOpenFile }: { onOpenFile: () => void }) {
   const samples = visibleSamples();
   const hero = samples.find((s) => s.id === HERO_SAMPLE_ID) ?? samples[0]!;
-  const story = samples.find((s) => s.id === 'water-lily') ?? samples[1] ?? hero;
-  const construction = SAMPLES.find((s) => s.id === 'construction-site');
+  const story = samples.find((s) => s.id === STORY_SAMPLE_ID) ?? samples[1] ?? hero;
+  // compare slider: two discipline models of the same buildingSMART building, same viewpoint
+  const architecture = SAMPLES.find((s) => s.id === 'building-architecture');
+  const structure = SAMPLES.find((s) => s.id === 'building-structural');
   const [live, setLive] = useState(false);
   const [liveEnabled, setLiveEnabled] = useState(true);
   const heroRef = useRef<HTMLElement>(null);
@@ -77,9 +82,9 @@ export function Home({ onOpenFile }: { onOpenFile: () => void }) {
       <section ref={heroRef} className={`hero3${settled ? ' settled' : ' intro'}`} style={{ '--intro-y': `${introY}px` } as React.CSSProperties} aria-labelledby="hero-title">
         <HeroScene sample={hero} onLive={setLive} onModeKnown={setLiveEnabled} />
         <div className="hero3-top">
-          <p className="hero3-kicker">Gaussian Splat viewer</p>
-          <h1 id="hero-title">Explore the world in 3D.</h1>
-          <p className="hero3-sub">Open any Gaussian Splat in your browser. Nothing to install, and your files never leave your device.</p>
+          <p className="hero3-kicker">BIM / IFC viewer</p>
+          <h1 id="hero-title">Explore your model in 3D.</h1>
+          <p className="hero3-sub">Open an IFC model in your browser. Nothing to install, and your files never leave your device.</p>
           <div className="hero3-wait" aria-hidden>
             <span />
           </div>
@@ -96,7 +101,7 @@ export function Home({ onOpenFile }: { onOpenFile: () => void }) {
         </div>
         <div className={`hero3-hint${live ? ' live' : ''}`} aria-live="polite">
           <span className="dot" />
-          {liveEnabled ? (live ? 'Live 3D · drag to turn it' : 'Loading the 3D scene…') : 'Tap Explore the gallery to view in 3D'}
+          {liveEnabled ? (live ? 'Live 3D · drag to turn it' : 'Loading the 3D model…') : 'Tap Explore the gallery to view in 3D'}
         </div>
         <div className="hero3-caption">
           <b>{hero.title}</b>
@@ -110,24 +115,24 @@ export function Home({ onOpenFile }: { onOpenFile: () => void }) {
             <div className="sx-head">
               <div>
                 <p className="kicker">The collection</p>
-                <h2 id="collection-title">Places and things, captured in light.</h2>
+                <h2 id="collection-title">Buildings and infrastructure, in 3D.</h2>
               </div>
               <AppLink to="/explore" className="b ghost">
-                View all {samples.length} scenes <Icon name="arrowRight" />
+                View all {samples.length} models <Icon name="arrowRight" />
               </AppLink>
             </div>
-            {/* lead with a different scene than the hero: no repetition right after it */}
+            {/* lead with a different model than the hero: no repetition right after it */}
             <Gallery samples={[...samples.filter((s) => s.id !== hero.id), hero]} placement="home" limit={10} />
           </Reveal>
         </section>
 
         <Reveal className="story">
-          <img src={story.poster} alt={`${story.title}, rendered as a Gaussian Splat`} loading="lazy" />
+          <img src={story.poster} alt={`${story.title}, an IFC model rendered in this viewer`} loading="lazy" />
           <div className="inner">
-            <p className="kicker">What is a Gaussian Splat?</p>
-            <h2>Not a model. A moment, captured.</h2>
+            <p className="kicker">What is IFC?</p>
+            <h2>One open format for every model.</h2>
             <p>
-              A splat is millions of soft points of colour reconstructed from ordinary photos or video. Light, texture and reflections come along with it, so you can walk around a real scene as it was.
+              IFC (Industry Foundation Classes) is the open standard for building and infrastructure models. Revit, Archicad, Tekla and most other BIM tools export it, with every element's geometry and data.
             </p>
             <SceneLink sample={story}>
               Explore the {story.title.toLowerCase()} <Icon name="arrowRight" />
@@ -141,15 +146,15 @@ export function Home({ onOpenFile }: { onOpenFile: () => void }) {
         <Reveal className="facts3">
           <div>
             <h3>Opens in your browser</h3>
-            <p>.rad, .splat, .ply, .spz, .ksplat and .sog. Drop a file anywhere on this page.</p>
+            <p>IFC2X3, IFC4 and IFC4X3, up to {MAX_IFC_MB} MB. Drop a .ifc file anywhere on this page.</p>
           </div>
           <div>
             <h3>Stays on your device</h3>
-            <p>Local files are decoded and rendered right here. Nothing is uploaded.</p>
+            <p>Your model is converted and rendered right here. Nothing is uploaded.</p>
           </div>
           <div>
-            <h3>Handles big captures</h3>
-            <p>Large scenes stream in coarse-first and refine as you look around.</p>
+            <h3>Measure in metres</h3>
+            <p>Click two points on the model. Points snap to corners, edges and faces.</p>
           </div>
         </Reveal>
 
@@ -157,7 +162,7 @@ export function Home({ onOpenFile }: { onOpenFile: () => void }) {
           <Reveal>
             <p className="kicker">SpatialSense for teams</p>
             <h2 id="pro-title">Made for professionals, too.</h2>
-            <p className="lede">The same captures, put to work. SpatialSense turns reality capture into a shared record for construction and property teams.</p>
+            <p className="lede">The same models, put to work. SpatialSense brings IFC models and site captures together in one shared record for construction and property teams.</p>
             <ul className="pro-list">
               {PRO.map((p) => (
                 <li key={p.title}>
@@ -178,20 +183,20 @@ export function Home({ onOpenFile }: { onOpenFile: () => void }) {
               </AppLink>
             </div>
           </Reveal>
-          {construction && (
+          {architecture && structure && (
             <Reveal>
               <CompareSlider
-                left="/posters/construction-site-preview.jpg"
-                right="/posters/construction-site-full.jpg"
-                leftLabel="First 12 MB"
-                leftNote="375K splats"
-                rightLabel="Full scene"
-                rightNote="6.96M splats · 223 MB"
-                alt="Construction site"
+                left="/posters/compare-architecture.jpg"
+                right="/posters/compare-structural.jpg"
+                leftLabel="Architecture"
+                leftNote={`${architecture.elementCount} elements · ${architecture.schema}`}
+                rightLabel="Structure"
+                rightNote={`${structure.elementCount} elements · ${structure.schema}`}
+                alt="The buildingSMART Simple-Scene building"
               />
               <p className="fineprint" style={{ color: 'var(--fg-3)', fontSize: 13, marginTop: 14 }}>
-                A 223 MB drone capture of a construction site, shown from its first 12 MB, then in full. Same viewpoint, real renders.{' '}
-                <AppLink to="/explore/construction-site">Open it in 3D</AppLink>
+                The architectural and structural models of the same buildingSMART sample building. Same viewpoint, real renders from this viewer.{' '}
+                <AppLink to={`/explore/${structure.id}`}>Open it in 3D</AppLink>
               </p>
             </Reveal>
           )}

@@ -1,14 +1,14 @@
 import { useEffect, useMemo, useState } from 'react';
 
 import type { Sample } from '../../content/samples';
-import type { SplatStudioEngine } from '../../engine/spark/SplatStudioEngine';
+import type { BimViewerEngine } from '../../engine/fragments/BimViewerEngine';
 import { track } from '../../growth/events';
 import { buildHealthReport, type HealthInputs } from '../../growth/healthReport';
-import { spatialSenseUrl } from '../../growth/links';
+import { spatialSenseUrl, SPATIALSENSE_FREE_TRIAL } from '../../growth/links';
 import type { LoadState, SceneInfo } from '../../types/scene';
 import { Icon, type IconName } from '../common/Icon';
 
-/** Scene Health Report: measured facts + qualitative advice → SpatialSense Processing. */
+/** Scene report: measured facts + advice that leads to SpatialSense. */
 export function SceneReport({
   engine,
   info,
@@ -16,14 +16,14 @@ export function SceneReport({
   motion,
   onClose,
 }: {
-  engine: SplatStudioEngine;
+  engine: BimViewerEngine;
   info: SceneInfo;
   load: LoadState;
   motion: HealthInputs['motion'];
   onClose: () => void;
 }) {
   const report = useMemo(
-    () => buildHealthReport({ info, load, motion, gpu: engine.gpu, hiddenFloaterFraction: engine.hiddenFloaterFraction, upgradedFromPreview: engine.upgradedFromPreview }),
+    () => buildHealthReport({ info, load, motion, gpu: engine.gpu }),
     [engine, info, load, motion],
   );
   useEffect(() => {
@@ -60,7 +60,7 @@ export function SceneReport({
         </>
       )}
       <div className="report-cta">
-        <p>Want to get more out of your 3D captures?</p>
+        <p>Want to get more out of your BIM models?</p>
         <a
           className="btn primary"
           href={spatialSenseUrl('health_report')}
@@ -69,7 +69,7 @@ export function SceneReport({
           onClick={() => track('upgrade_cta_clicked', { cta_id: 'explore_processing', placement: 'health_report' })}
           data-testid="report-cta"
         >
-          Explore SpatialSense Processing <Icon name="arrowRight" />
+          Explore SpatialSense <Icon name="arrowRight" />
         </a>
       </div>
       <p style={{ color: 'var(--text-3)', fontSize: 11.5, margin: '12px 0 0' }}>Measured on this device and this file. Nothing here was sent anywhere.</p>
@@ -111,12 +111,22 @@ export function UseCasePrompt({ sample, active, hidden = false, delayMs = 20000 
   );
 }
 
-export type ProTool = 'share' | 'compare' | 'bim' | 'measure';
+/**
+ * Tools the SpatialSense unified viewer locks for IFC (IFC_DISTANCE_ONLY_XEOKIT_TOOLS): they are
+ * shown so visitors know they exist, and open the gate card instead of doing anything here.
+ */
+export type ProTool = 'explorer' | '2d3d' | 'projection' | 'first-person' | 'spaces' | 'hide' | 'select' | 'marquee' | 'angle' | 'section';
 export const PRO_TOOLS: { id: ProTool; icon: IconName; label: string; title: string; body: string }[] = [
-  { id: 'share', icon: 'share', label: 'Share', title: 'Share this scene with your team', body: 'In SpatialSense, send a link stakeholders can open on any device, with access control and comments.' },
-  { id: 'compare', icon: 'compare', label: 'Compare', title: 'Compare site conditions over time', body: 'SpatialSense lines up captures from different visits so you can see exactly what changed.' },
-  { id: 'bim', icon: 'building', label: 'BIM', title: 'Overlay your BIM and CAD', body: 'Check what was built against what was designed by overlaying IFC models on the capture.' },
-  { id: 'measure', icon: 'ruler', label: 'Measure', title: 'Measure and track progress', body: 'Measure distances and areas on captures and track progress against the programme.' },
+  { id: 'explorer', icon: 'library', label: 'Model tree', title: 'Model tree (Explorer)', body: 'Browse the model by storey, class and element in SpatialSense.' },
+  { id: '2d3d', icon: 'cube', label: '2D / 3D', title: '2D / 3D', body: 'Switch between a plan view and 3D in SpatialSense.' },
+  { id: 'projection', icon: 'fit', label: 'Perspective', title: 'Perspective / Ortho', body: 'Switch between perspective and orthographic views in SpatialSense.' },
+  { id: 'first-person', icon: 'mouse', label: 'First-person', title: 'First-person', body: 'Walk through the model at eye level in SpatialSense.' },
+  { id: 'spaces', icon: 'building', label: 'IFC Spaces', title: 'IFC Spaces', body: 'Show the rooms and zones (IfcSpace) of the model in SpatialSense.' },
+  { id: 'hide', icon: 'minus', label: 'Hide objects', title: 'Hide objects', body: 'Hide elements to see what is behind them in SpatialSense.' },
+  { id: 'select', icon: 'focus', label: 'Select', title: 'Select objects', body: 'Select elements and read their IFC properties in SpatialSense.' },
+  { id: 'marquee', icon: 'plus', label: 'Marquee select', title: 'Marquee select', body: 'Drag a box to select many elements at once in SpatialSense.' },
+  { id: 'angle', icon: 'ruler', label: 'Angle', title: 'Angle measurement', body: 'Measure the angle between three points on the model in SpatialSense.' },
+  { id: 'section', icon: 'compare', label: 'Section', title: 'Section / Slice', body: 'Cut sections through the model to see inside it in SpatialSense.' },
 ];
 
 export function ProToolGate({ tool, onClose }: { tool: ProTool; onClose: () => void }) {
@@ -128,12 +138,12 @@ export function ProToolGate({ tool, onClose }: { tool: ProTool; onClose: () => v
       <div className="row">
         <a
           className="btn primary sm"
-          href={spatialSenseUrl('pro_tool', undefined, { tool })}
+          href={spatialSenseUrl('pro_tool', SPATIALSENSE_FREE_TRIAL, { tool })}
           target="_blank"
           rel="noopener"
-          onClick={() => track('upgrade_cta_clicked', { cta_id: `pro_${tool}`, placement: 'pro_tool' })}
+          onClick={() => track('upgrade_cta_clicked', { cta_id: `pro_${tool}`, placement: 'pro_tool', tool })}
         >
-          Try it in SpatialSense <Icon name="arrowRight" />
+          Sign up for free today <Icon name="arrowRight" />
         </a>
         <button className="btn sm" onClick={onClose}>
           Not now
@@ -144,7 +154,7 @@ export function ProToolGate({ tool, onClose }: { tool: ProTool; onClose: () => v
 }
 
 /** PNG export of the current view, with a tasteful optional attribution mark. */
-export async function exportCapture(engine: SplatStudioEngine, sceneName: string, watermark: boolean): Promise<void> {
+export async function exportCapture(engine: BimViewerEngine, sceneName: string, watermark: boolean): Promise<void> {
   const frame = engine.captureFrame();
   const ctx = frame.getContext('2d')!;
   if (watermark) {

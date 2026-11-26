@@ -12,7 +12,7 @@ export interface LibraryEntry {
   source: SceneSource;
   thumbnail: string | null;
   openedAt: number;
-  totalSplats: number | null;
+  elementCount: number | null;
 }
 
 function keyFor(src: SceneSource): string {
@@ -38,13 +38,13 @@ export function useSceneLibrary() {
       }
       const entry: LibraryEntry = existing
         ? { ...existing, openedAt: Date.now() }
-        : { key, name: sourceName(src), sizeBytes: sourceSize(src), format, source: src, thumbnail: null, openedAt: Date.now(), totalSplats: null };
+        : { key, name: sourceName(src), sizeBytes: sourceSize(src), format, source: src, thumbnail: null, openedAt: Date.now(), elementCount: null };
       return [entry, ...prev.filter((e) => e.key !== key)].slice(0, 12);
     });
     return key;
   }, []);
 
-  const update = useCallback((key: string, patch: Partial<Pick<LibraryEntry, 'thumbnail' | 'totalSplats'>>) => {
+  const update = useCallback((key: string, patch: Partial<Pick<LibraryEntry, 'thumbnail' | 'elementCount'>>) => {
     setEntries((prev) => {
       const target = prev.find((e) => e.key === key);
       if (!target) return prev;

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 
-import { formatBytes } from '../../engine/loaders/formats';
+import { formatBytes, schemaLabel } from '../../engine/loaders/formats';
 import type { LoadPhase, LoadState, SceneInfo } from '../../types/scene';
 import { Icon } from '../common/Icon';
 
@@ -18,24 +18,18 @@ interface Props {
 type Stage = { id: string; label: string; phases: LoadPhase[] };
 
 function stagesFor(info: SceneInfo | null): Stage[] {
-  const paged = info?.lodMode === 'paged';
   const local = info?.sourceKind === 'file';
-  if (paged) {
-    return [
-      { id: 'read', label: local ? 'Reading file' : 'Fetching scene header', phases: ['reading', 'decoding'] },
-      { id: 'frame', label: 'Placing camera', phases: ['framing'] },
-      { id: 'light', label: 'Streaming coarse detail', phases: ['first-light'] },
-    ];
-  }
   return [
     { id: 'read', label: local ? 'Reading file' : 'Downloading', phases: ['reading'] },
-    { id: 'decode', label: 'Decoding splats & building detail levels', phases: ['decoding'] },
+    // gallery samples were converted at build time, so there is no conversion step to show
+    ...(info?.prebuilt ? [] : [{ id: 'convert', label: 'Converting IFC to fragments', phases: ['converting'] } satisfies Stage]),
+    { id: 'load', label: 'Loading fragments', phases: ['loading-fragments'] },
     { id: 'frame', label: 'Placing camera', phases: ['framing'] },
-    { id: 'light', label: 'Uploading to GPU', phases: ['first-light'] },
+    { id: 'light', label: 'Drawing the first frame', phases: ['first-light'] },
   ];
 }
 
-const ORDER: LoadPhase[] = ['idle', 'reading', 'decoding', 'framing', 'first-light', 'refining', 'ready'];
+const ORDER: LoadPhase[] = ['idle', 'reading', 'converting', 'loading-fragments', 'framing', 'first-light', 'ready'];
 
 /** One calm sentence for the current phase; the technical detail lives behind "Details". */
 function humanStatus(load: LoadState | null, info: SceneInfo | null): string {
@@ -43,8 +37,10 @@ function humanStatus(load: LoadState | null, info: SceneInfo | null): string {
     case 'reading':
       if (load.bytesProgress != null && load.bytesTotal) return `${info?.sourceKind === 'file' ? 'Opening' : 'Downloading'} · ${Math.round(load.bytesProgress * 100)}%`;
       return info?.sourceKind === 'file' ? 'Opening your file' : 'Connecting';
-    case 'decoding':
-      return (info?.totalSplats ?? 0) > 2e6 ? 'Preparing a large scene' : 'Preparing the scene';
+    case 'converting':
+      return load.conversionProgress == null ? 'Converting the IFC' : `Converting the IFC · ${Math.round(load.conversionProgress * 100)}%`;
+    case 'loading-fragments':
+      return 'Preparing the model';
     case 'framing':
     case 'first-light':
       return 'Almost there';
@@ -54,14 +50,14 @@ function humanStatus(load: LoadState | null, info: SceneInfo | null): string {
 }
 
 /**
- * Loading as a reveal ("show the thing, not the machinery"): the scene's own poster, heavily
+ * Loading as a reveal ("show the thing, not the machinery"): the model's own poster, heavily
  * blurred, fills the screen; a centred title and a single hairline of progress sit on top.
- * When the first splats are on screen the veil dissolves while the live scene comes into
+ * When the first frame is on screen the veil dissolves while the live model comes into
  * focus underneath (see `.viewer-stage.focus-in`).
  */
 export function LoadingVeil({ info, load, preview, title, onRetry, onBack }: Props) {
   const phase = load?.phase ?? 'idle';
-  const visible = phase !== 'idle' && phase !== 'refining' && phase !== 'ready';
+  const visible = phase !== 'idle' && phase !== 'ready';
   const [details, setDetails] = useState(false);
   const [now, setNow] = useState(() => performance.now());
   useEffect(() => {
@@ -71,9 +67,10 @@ export function LoadingVeil({ info, load, preview, title, onRetry, onBack }: Pro
   }, [visible, phase, details]);
 
   const idx = ORDER.indexOf(phase);
-  const progress = phase === 'reading' && load?.bytesProgress != null ? load.bytesProgress : null;
-  const name = title ?? info?.name ?? 'Opening scene';
-  const meta = [info?.formatLabel && info.formatLabel !== '…' ? info.formatLabel : null, info?.sizeBytes ? formatBytes(info.sizeBytes) : null, info?.sourceKind === 'file' ? 'stays on your device' : null]
+  const progress =
+    phase === 'reading' && load?.bytesProgress != null ? load.bytesProgress : phase === 'converting' && load?.conversionProgress != null ? load.conversionProgress : null;
+  const name = title ?? info?.name ?? 'Opening model';
+  const meta = [info?.schema ? schemaLabel(info.schema) : info?.formatLabel, info?.sizeBytes ? formatBytes(info.sizeBytes) : null, info?.sourceKind === 'file' ? 'stays on your device' : null]
     .filter(Boolean)
     .join(' · ');
 
@@ -83,7 +80,7 @@ export function LoadingVeil({ info, load, preview, title, onRetry, onBack }: Pro
 
       {phase === 'error' && load?.error ? (
         <div className="veil2-center error-card" role="alert">
-          <p className="veil2-kicker">{meta || 'Couldn’t open this scene'}</p>
+          <p className="veil2-kicker">{meta || 'Couldn’t open this model'}</p>
           <h2 className="veil2-title">{load.error.title}</h2>
           {load.error.hint && <p className="veil2-hint">{load.error.hint}</p>}
           <div className="veil2-actions">
@@ -122,7 +119,7 @@ export function LoadingVeil({ info, load, preview, title, onRetry, onBack }: Pro
                   <li key={st.id} className={`stage ${state}`}>
                     <span className="mark">{state === 'done' && <Icon name="check" />}</span>
                     <span>{st.label}</span>
-                    <span className="val">{st.id === 'read' && state === 'active' && load?.bytesLoaded ? formatBytes(load.bytesLoaded) : ''}</span>
+                    <span className="val">{stageValue(st.id, state, load)}</span>
                   </li>
                 );
               })}
@@ -136,4 +133,12 @@ export function LoadingVeil({ info, load, preview, title, onRetry, onBack }: Pro
       )}
     </div>
   );
+}
+
+/** Real numbers for the active stage: bytes read, importer percent. */
+function stageValue(id: string, state: string, load: LoadState | null): string {
+  if (state !== 'active' || !load) return '';
+  if (id === 'read' && load.bytesLoaded) return formatBytes(load.bytesLoaded);
+  if (id === 'convert' && load.conversionProgress != null) return `${Math.round(load.conversionProgress * 100)}%`;
+  return '';
 }
