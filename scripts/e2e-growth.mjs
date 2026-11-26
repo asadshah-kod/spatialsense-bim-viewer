@@ -178,11 +178,34 @@ await page.screenshot({ path: path.join(SHOTS, '17-viewer-scene-report.png') });
 await page.click('[data-testid=report-button]');
 
 await page.click('[data-testid=pro-menu]');
+await page.waitForTimeout(400);
+const menuItems = await page.locator('.more-pop[aria-label="SpatialSense tools"] [role=menuitem]').allInnerTexts();
+check('tools menu: exactly Share, Model tree, 2D / 3D, Storeys, First person, Select', menuItems.map((t) => t.trim()).join('|') === 'Share|Model tree|2D / 3D|Storeys|First person|Select', menuItems.map((t) => t.trim()).join(' · '));
+await page.screenshot({ path: path.join(SHOTS, '18-viewer-pro-gate.png') });
+await page.click('[data-testid=pro-share]');
+await page.waitForTimeout(300);
+const shareGate = page.locator('[data-testid=pro-gate]');
+const shareText = await shareGate.innerText().catch(() => '');
+const shareHref = await shareGate.locator('a').getAttribute('href').catch(() => '');
+const su = shareHref ? new URL(shareHref) : null;
+check(
+  'share gate: base copy, free-trial CTA tagged with the tool',
+  /^Share this model with your team/.test(shareText) && /send a link stakeholders can open on any device, with access control and comments/.test(shareText) && su?.pathname === '/free-trial' && su.searchParams.get('tool') === 'share' && su.searchParams.get('utm_medium') === 'pro_tool',
+  shareText.split('\n').slice(0, 2).join(' / '),
+);
+await page.screenshot({ path: path.join(SHOTS, '18b-viewer-share-gate.png') });
+await shareGate.locator('a').click({ modifiers: [] }).catch(() => {});
+await page.waitForTimeout(300);
+const shareEvent = await page.evaluate(() => (window.__growthEvents ?? []).some((e) => e.event === 'upgrade_cta_clicked' && e.props.cta_id === 'pro_share' && e.props.placement === 'pro_tool'));
+check('share gate: CTA click tracked like the base (upgrade_cta_clicked, pro_share)', shareEvent);
+await page.bringToFront();
+await page.keyboard.press('Escape');
+await page.click('[data-testid=pro-menu]');
 await page.waitForTimeout(250);
 await page.click('[data-testid=pro-explorer]');
 await page.waitForTimeout(300);
 const gate = await page.locator('[data-testid=pro-gate]').innerText().catch(() => '');
-check('pro tool gate names the tool and what it does in SpatialSense', /Model tree \(Explorer\)/.test(gate) && /in SpatialSense/.test(gate) && /Sign up for free today/.test(gate), gate.split('\n').slice(0, 2).join(' / '));
+check('pro tool gate names the tool and what it does in SpatialSense', /^Model tree/.test(gate) && /Browse, search, show or hide objects/.test(gate) && /in SpatialSense/.test(gate) && /Sign up for free today/.test(gate), gate.split('\n').slice(0, 2).join(' / '));
 await page.keyboard.press('Escape');
 
 const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 15000 }).catch(() => null), page.click('[data-testid=capture-button]')]);

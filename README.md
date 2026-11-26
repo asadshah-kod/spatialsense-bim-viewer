@@ -45,7 +45,7 @@ The site origin used in canonical URLs, Open Graph tags, JSON-LD and the sitemap
 **Growth features:**
 - **Scene report:** measured facts only (file size, IFC schema, elements, storeys, IFC classes, conversion time, first frame, fps while moving at a resolution on this GPU), plus advice leading to SpatialSense: server-side conversion and streaming for large IFCs, IFC over site captures, issues and progress.
 - **Sample → product prompt** after about 20 s of exploring; one panel at a time.
-- **SpatialSense tool gates** for the tools the SpatialSense unified viewer locks for IFC (see [Tools](#tools)).
+- **SpatialSense tool gates:** Share, then the BIM tools SpatialSense's own Fragments viewer has (see [Tools](#tools)).
 - **PNG export** with an optional SpatialSense mark.
 - **Lead hand-off** to `spatialsense.app/free-trial` with answers prefilled. Nothing is stored or sent from this app.
 
@@ -95,9 +95,9 @@ Every outbound link is UTM-tagged (`utm_source=bim_viewer`, `utm_medium=<placeme
 
 ### Tools
 
-Following the SpatialSense unified viewer's IFC rules (`IFC_DISTANCE_ONLY_XEOKIT_TOOLS`):
+Distance is the one BIM tool that works here, as in the SpatialSense unified viewer's IFC rules (`IFC_DISTANCE_ONLY_XEOKIT_TOOLS`). The gated tools are the ones SpatialSense's BIM viewer really has (`kodifly-platform/packages/viewer-fragments-ui`: toolbar, view mode switch, storeys menu, objects panel, selection pill):
 - **Working:** orbit, pan and zoom tools, fit, reset, focus, double-click focus, fly keys, fullscreen, background, PNG export, inspector, performance overlay, scene report, help, and **distance measurement**.
-- **In SpatialSense (gate card, nothing else happens):** Model tree (Explorer), 2D / 3D, Perspective / Ortho, First-person, IFC Spaces, Hide objects, Select objects, Marquee select, Angle measurement, Section / Slice. Each card names the tool, says in one line what it does in SpatialSense, and offers **Sign up for free today** (UTM-tagged free-trial link) or **Not now**.
+- **In SpatialSense (gate card, nothing else happens):** Share (as in Splat Studio), Model tree, 2D / 3D, Storeys, First person, Select. Each card names the tool, says in one line what it does in SpatialSense, and offers **Sign up for free today** (UTM-tagged free-trial link) or **Not now**.
 
 ### Shortcuts
 

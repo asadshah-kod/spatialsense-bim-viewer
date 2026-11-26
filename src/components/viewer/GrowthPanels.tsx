@@ -112,21 +112,19 @@ export function UseCasePrompt({ sample, active, hidden = false, delayMs = 20000 
 }
 
 /**
- * Tools the SpatialSense unified viewer locks for IFC (IFC_DISTANCE_ONLY_XEOKIT_TOOLS): they are
- * shown so visitors know they exist, and open the gate card instead of doing anything here.
+ * Share (as in the base Splat Studio), then the BIM tools SpatialSense's own Fragments viewer has
+ * beyond what this viewer does (kodifly-platform packages/viewer-fragments-ui: FragmentsToolbar,
+ * FragmentsViewModeSwitch, FragmentsStoreysMenu, FragmentsStructurePanel, FragmentsSelectionPill).
+ * Shown so visitors know they exist; they open the gate card instead of doing anything here.
  */
-export type ProTool = 'explorer' | '2d3d' | 'projection' | 'first-person' | 'spaces' | 'hide' | 'select' | 'marquee' | 'angle' | 'section';
+export type ProTool = 'share' | 'explorer' | '2d3d' | 'storeys' | 'first-person' | 'select';
 export const PRO_TOOLS: { id: ProTool; icon: IconName; label: string; title: string; body: string }[] = [
-  { id: 'explorer', icon: 'library', label: 'Model tree', title: 'Model tree (Explorer)', body: 'Browse the model by storey, class and element in SpatialSense.' },
-  { id: '2d3d', icon: 'cube', label: '2D / 3D', title: '2D / 3D', body: 'Switch between a plan view and 3D in SpatialSense.' },
-  { id: 'projection', icon: 'fit', label: 'Perspective', title: 'Perspective / Ortho', body: 'Switch between perspective and orthographic views in SpatialSense.' },
-  { id: 'first-person', icon: 'mouse', label: 'First-person', title: 'First-person', body: 'Walk through the model at eye level in SpatialSense.' },
-  { id: 'spaces', icon: 'building', label: 'IFC Spaces', title: 'IFC Spaces', body: 'Show the rooms and zones (IfcSpace) of the model in SpatialSense.' },
-  { id: 'hide', icon: 'minus', label: 'Hide objects', title: 'Hide objects', body: 'Hide elements to see what is behind them in SpatialSense.' },
-  { id: 'select', icon: 'focus', label: 'Select', title: 'Select objects', body: 'Select elements and read their IFC properties in SpatialSense.' },
-  { id: 'marquee', icon: 'plus', label: 'Marquee select', title: 'Marquee select', body: 'Drag a box to select many elements at once in SpatialSense.' },
-  { id: 'angle', icon: 'ruler', label: 'Angle', title: 'Angle measurement', body: 'Measure the angle between three points on the model in SpatialSense.' },
-  { id: 'section', icon: 'compare', label: 'Section', title: 'Section / Slice', body: 'Cut sections through the model to see inside it in SpatialSense.' },
+  { id: 'share', icon: 'share', label: 'Share', title: 'Share this model with your team', body: 'In SpatialSense, send a link stakeholders can open on any device, with access control and comments.' },
+  { id: 'explorer', icon: 'library', label: 'Model tree', title: 'Model tree', body: 'Browse, search, show or hide objects and fly to them in SpatialSense.' },
+  { id: '2d3d', icon: 'cube', label: '2D / 3D', title: '2D / 3D', body: 'Switch to a 2D orthographic view of the model in SpatialSense.' },
+  { id: 'storeys', icon: 'building', label: 'Storeys', title: 'Storeys', body: 'View one storey at a time in 2D in SpatialSense.' },
+  { id: 'first-person', icon: 'mouse', label: 'First person', title: 'First person', body: 'Walk through the model, plus Earth and Pivot camera modes, in SpatialSense.' },
+  { id: 'select', icon: 'focus', label: 'Select', title: 'Select', body: 'Pick an object, X-ray the rest and find it in the model tree in SpatialSense.' },
 ];
 
 export function ProToolGate({ tool, onClose }: { tool: ProTool; onClose: () => void }) {

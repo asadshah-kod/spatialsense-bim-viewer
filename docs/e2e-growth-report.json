@@ -1,5 +1,5 @@
 {
-  "when": "2026-11-26T14:54:50.937Z",
+  "when": "2026-11-26T15:02:03.477Z",
   "checks": [
     {
       "name": "home: hero heading visible",
@@ -9,7 +9,7 @@
     {
       "name": "home: live hero model renders",
       "ok": true,
-      "detail": "Building-Architecture.ifc · first frame 323 ms · 307 triangles"
+      "detail": "Building-Architecture.ifc · first frame 303 ms · 307 triangles"
     },
     {
       "name": "home: SEO meta + JSON-LD",
@@ -74,7 +74,7 @@
     {
       "name": "sample: pre-converted model opens fast, without converting in the browser",
       "ok": true,
-      "detail": "Advanced Project: 3.3 MB .frag (IFC 42 MB) · first frame 852 ms (wall 943 ms)"
+      "detail": "Advanced Project: 3.3 MB .frag (IFC 42 MB) · first frame 883 ms (wall 941 ms)"
     },
     {
       "name": "sample: per-model SEO meta, OG image and 3DModel JSON-LD",
@@ -97,9 +97,24 @@
       "detail": "https://www.spatialsense.app/?utm_source=bim_viewer&utm_medium=health_report&utm_campaign=free_viewer"
     },
     {
+      "name": "tools menu: exactly Share, Model tree, 2D / 3D, Storeys, First person, Select",
+      "ok": true,
+      "detail": "Share · Model tree · 2D / 3D · Storeys · First person · Select"
+    },
+    {
+      "name": "share gate: base copy, free-trial CTA tagged with the tool",
+      "ok": true,
+      "detail": "Share this model with your team / "
+    },
+    {
+      "name": "share gate: CTA click tracked like the base (upgrade_cta_clicked, pro_share)",
+      "ok": true,
+      "detail": ""
+    },
+    {
       "name": "pro tool gate names the tool and what it does in SpatialSense",
       "ok": true,
-      "detail": "Model tree (Explorer) / "
+      "detail": "Model tree / "
     },
     {
       "name": "capture: exports a PNG of the current view",
@@ -124,12 +139,12 @@
     {
       "name": "analytics: funnel events recorded",
       "ok": true,
-      "detail": "file_load_started, file_loaded, scene_health_report_viewed, capture_exported, sample_gallery_viewed"
+      "detail": "file_load_started, file_loaded, scene_health_report_viewed, upgrade_cta_clicked, capture_exported, sample_gallery_viewed"
     },
     {
       "name": "analytics: no file names, emails or company in any payload",
       "ok": true,
-      "detail": "9 events checked"
+      "detail": "11 events checked"
     },
     {
       "name": "mobile: poster-only hero (no model download), no horizontal overflow",

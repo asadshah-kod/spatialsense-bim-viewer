@@ -179,7 +179,7 @@ export function BottomDock({ engine, quality, background, inspectorOpen, onQuali
         <button className="icon-btn" disabled={!captureEnabled} onClick={onCapture} data-tip={watermark ? 'Save image (with SpatialSense mark)' : 'Save image'} data-tip-pos="top" aria-label="Save image" data-testid="capture-button">
           <Icon name="camera" />
         </button>
-        <button className="icon-btn" aria-pressed={menu === 'pro' || !!proTool} aria-haspopup="menu" onClick={() => toggle('pro')} data-tip="Model tree, sections, selection…" data-tip-pos="top" aria-label="SpatialSense tools" data-testid="pro-menu">
+        <button className="icon-btn" aria-pressed={menu === 'pro' || !!proTool} aria-haspopup="menu" onClick={() => toggle('pro')} data-tip="Share, model tree, 2D, storeys…" data-tip-pos="top" aria-label="SpatialSense tools" data-testid="pro-menu">
           <Icon name="sparkle" />
         </button>
         <button className="icon-btn" aria-pressed={menu === 'more'} aria-haspopup="menu" onClick={() => toggle('more')} data-tip="View options" data-tip-pos="top" aria-label="View options" data-testid="more-menu">

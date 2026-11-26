@@ -307,7 +307,7 @@ await page.waitForTimeout(200);
 check('clear removes every measurement', (await page.locator('[data-testid="distance-label"]').count()) === 0 && (await engine(() => window.__bimViewer.measureState.lengths.length)) === 0);
 
 // ─── 5. Locked tools open the SpatialSense gate, and do nothing else ───
-const tools = ['explorer', '2d3d', 'projection', 'first-person', 'spaces', 'hide', 'select', 'marquee', 'angle', 'section'];
+const tools = ['share', 'explorer', '2d3d', 'storeys', 'first-person', 'select'];
 const gateResults = [];
 const poseBeforeGates = await engine(() => window.__bimViewer.rig.getGoal());
 for (const t of tools) {
@@ -321,8 +321,7 @@ for (const t of tools) {
   const u = href ? new URL(href) : null;
   const ok = !!title && /Sign up for free today/.test(cta) && u?.pathname === '/free-trial' && u.searchParams.get('utm_source') === 'bim_viewer' && u.searchParams.get('tool') === t;
   gateResults.push(`${t}:${ok ? title : 'FAIL'}`);
-  if (t === 'section') await page.screenshot({ path: path.join(SHOTS, '18-viewer-pro-gate.png') });
-  await gate.locator('button', { hasText: 'Not now' }).click().catch(() => {});
+    await gate.locator('button', { hasText: 'Not now' }).click().catch(() => {});
   if (!ok) break;
 }
 const poseAfterGates = await engine(() => window.__bimViewer.rig.getGoal());

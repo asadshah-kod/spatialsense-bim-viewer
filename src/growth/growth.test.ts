@@ -19,9 +19,9 @@ describe('analytics privacy', () => {
       role: 'me@corp.com',
       cta_id: 'site.rvt',
       element_bucket: '<10K',
-      tool: 'section',
+      tool: 'storeys',
     });
-    expect(p).toEqual({ format: 'ifc', sample_id: 'tall-building', element_bucket: '<10K', tool: 'section' });
+    expect(p).toEqual({ format: 'ifc', sample_id: 'tall-building', element_bucket: '<10K', tool: 'storeys' });
   });
 
   it('buckets sizes and element counts', () => {

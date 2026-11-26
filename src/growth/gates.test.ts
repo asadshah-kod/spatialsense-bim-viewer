@@ -3,25 +3,27 @@ import { describe, expect, it } from 'vitest';
 import { PRO_TOOLS } from '../components/viewer/GrowthPanels';
 import { SPATIALSENSE_FREE_TRIAL, spatialSenseUrl } from './links';
 
-describe('locked IFC tools (the unified viewer allows only distance measurement for IFC)', () => {
-  it('lists exactly the tools the brief locks, once each', () => {
-    expect(PRO_TOOLS.map((t) => t.title)).toEqual([
-      'Model tree (Explorer)',
-      '2D / 3D',
-      'Perspective / Ortho',
-      'First-person',
-      'IFC Spaces',
-      'Hide objects',
-      'Select objects',
-      'Marquee select',
-      'Angle measurement',
-      'Section / Slice',
-    ]);
-    expect(new Set(PRO_TOOLS.map((t) => t.id)).size).toBe(PRO_TOOLS.length);
+describe('SpatialSense tool gates', () => {
+  it('opens with Share exactly as the base Splat Studio has it ("scene" → "model")', () => {
+    expect(PRO_TOOLS[0]).toEqual({
+      id: 'share',
+      icon: 'share',
+      label: 'Share',
+      title: 'Share this model with your team',
+      body: 'In SpatialSense, send a link stakeholders can open on any device, with access control and comments.',
+    });
   });
 
-  it('gives each gate one short line that says it is in SpatialSense', () => {
-    for (const t of PRO_TOOLS) {
+  it('then lists only tools SpatialSense\'s Fragments viewer really has, in menu order', () => {
+    expect(PRO_TOOLS.map((t) => t.label)).toEqual(['Share', 'Model tree', '2D / 3D', 'Storeys', 'First person', 'Select']);
+    expect(new Set(PRO_TOOLS.map((t) => t.id)).size).toBe(PRO_TOOLS.length);
+    // removed because SpatialSense has no such tool: they must not come back
+    const copy = JSON.stringify(PRO_TOOLS);
+    for (const gone of ['Perspective', 'IFC Spaces', 'Hide objects', 'Marquee', 'Angle', 'Section']) expect(copy).not.toContain(gone);
+  });
+
+  it('gives each BIM tool one short line that says it is in SpatialSense', () => {
+    for (const t of PRO_TOOLS.slice(1)) {
       expect(t.body).toMatch(/in SpatialSense\.$/);
       expect(t.body.length).toBeLessThan(80);
       expect(t.label.length).toBeLessThanOrEqual(14); // fits the two-column menu
