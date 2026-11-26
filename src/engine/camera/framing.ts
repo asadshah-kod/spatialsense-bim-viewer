@@ -202,3 +202,37 @@ function unionOf(items: Pick<ItemBox, 'min' | 'max'>[]): { min: Vec3; max: Vec3 
   }
   return { min, max };
 }
+
+/**
+ * Markers that stand apart from the model: marker-class items whose box does not touch the
+ * box of the regular elements (a survey cube beside a house, a north arrow out on the site).
+ * The home hero hides them; the viewer shows everything. Returns indexes into `items`.
+ */
+export function strayMarkers(items: ItemBox[]): number[] {
+  const core = unionOf(items.filter((i) => !i.marker));
+  if (!core) return [];
+  // a little slack: a base slab that sits exactly on the floor level must count as touching
+  const eps = 0.02 * Math.hypot(core.max[0] - core.min[0], core.max[1] - core.min[1], core.max[2] - core.min[2]);
+  const touches = (i: ItemBox) => [0, 1, 2].every((a) => i.max[a]! >= core.min[a]! - eps && i.min[a]! <= core.max[a]! + eps);
+  return items.flatMap((i, k) => (i.marker && !touches(i) ? [k] : []));
+}
+
+/**
+ * A turntable view of a box: the distance at which its eight corners stay on screen at every
+ * angle the model turns through (sampled every 7.5°), at a fixed elevation, so a turning
+ * model fills its band at its widest and never spills out of it.
+ */
+export function framePoseTurntable(
+  bounds: Pick<RobustBounds, 'min' | 'max' | 'center'>,
+  fovDeg: number,
+  aspect: number,
+  yaw = Math.PI * 0.18,
+  pitch = 0.42,
+  margin = 1.04,
+): OrbitPose {
+  let distance = 0;
+  for (let k = 0; k < 48; k++) {
+    distance = Math.max(distance, framePoseForBox(bounds, fovDeg, aspect, { yaw: (k / 48) * Math.PI * 2, pitch }, margin).distance);
+  }
+  return { target: [...bounds.center], yaw, pitch, distance };
+}

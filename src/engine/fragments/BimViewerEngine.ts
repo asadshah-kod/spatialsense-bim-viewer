@@ -13,7 +13,7 @@ import type {
   SceneSource,
 } from '../../types/scene';
 import { OrbitRig } from '../camera/OrbitRig';
-import { fitClipPlanes, framePose, framePoseForBox, framingBox, type ItemBox, type OrbitPose, type RobustBounds } from '../camera/framing';
+import { fitClipPlanes, framePoseForBox, framePoseTurntable, framingBox, type ItemBox, type OrbitPose, type RobustBounds, strayMarkers } from '../camera/framing';
 import { describeLoadError, fetchWithProgress, readFileWithProgress, resolveFormat, sourceName, sourceSize } from '../loaders/sceneSource';
 import { FrameStats } from '../rendering/FrameStats';
 import { AdaptiveResolution, classifyGpu, defaultQualityFor, graphicsQualityFor, presetFor, type QualityPreset } from '../rendering/quality';
@@ -556,7 +556,16 @@ export class BimViewerEngine extends Emitter<EngineEvents> {
       for (const [name, items] of Object.entries(facts.byCategory)) if (MARKER_CLASSES.test(name)) for (const id of items) markers.add(id);
       const boxes = await this.call(model.getBoxes(facts.ids)).catch(() => null);
       if (boxes?.length === facts.ids.length) {
-        const items: ItemBox[] = boxes.map((b, i) => ({ min: b.min.toArray(), max: b.max.toArray(), marker: markers.has(facts.ids[i]!) }));
+        let items: ItemBox[] = boxes.map((b, i) => ({ min: b.min.toArray(), max: b.max.toArray(), marker: markers.has(facts.ids[i]!) }));
+        if (this.showcase) {
+          // the hero shows the model itself: markers standing apart from it are hidden, by id
+          const stray = strayMarkers(items);
+          if (stray.length) {
+            await this.call(model.setVisible(stray.map((k) => facts.ids[k]!), false)).catch(() => {});
+            const hidden = new Set(stray);
+            items = items.filter((_, k) => !hidden.has(k));
+          }
+        }
         const f = framingBox(items);
         if (f) this.frame = toBounds(f.min, f.max, facts.ids.length);
       }
@@ -567,14 +576,15 @@ export class BimViewerEngine extends Emitter<EngineEvents> {
     this.rig.maxDistance = this.bounds.radius * 30;
   }
 
-  /** The opening view. The hero turns, so it fits the bounding sphere; the viewer fits the box. */
+  /** The opening view. The hero turns, so it fits every turntable angle; the viewer fits the box. */
   private homeFor(frame: RobustBounds, angles?: { yaw: number; pitch: number }): OrbitPose {
     if (!this.showcase) return framePoseForBox(frame, FOV, this.camera.aspect, angles);
-    // showcase hero: fit the model's bounding sphere into the free band between the text and
-    // the actions, so it can never overlap them, whatever the turntable angle or window size
-    const pose = framePose(frame, FOV, this.camera.aspect);
-    pose.distance /= Math.max(0.2, this.band[1] - this.band[0]);
-    return pose;
+    // showcase hero: fit the model into the free band between the text and the actions at
+    // every angle it turns through, so it fills the band and can never overlap them
+    // the band is a horizontal strip of the view: same width, `band` of the height
+    const band = Math.max(0.2, this.band[1] - this.band[0]);
+    const bandFov = (2 * Math.atan(Math.tan((FOV * Math.PI) / 360) * band) * 180) / Math.PI;
+    return framePoseTurntable(frame, bandFov, this.camera.aspect / band, angles?.yaw, angles?.pitch);
   }
 
   private frameInitial(): void {

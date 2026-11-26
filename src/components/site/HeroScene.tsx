@@ -103,7 +103,7 @@ export function HeroScene({ sample, onLive, onModeKnown }: { sample: Sample; onL
   return (
     <>
       <div ref={host} className={`hero3-stage${live ? ' live' : ''}`} aria-label={`Interactive 3D model: ${sample.title}. Drag to turn it.`} data-testid="hero-scene" />
-      <img className={`hero3-poster${live ? ' gone' : ''}${band ? ' banded' : ''}${enabled ? '' : ' still'}`} style={posterStyle} src={sample.poster} alt="" aria-hidden="true" {...{ fetchpriority: 'high' }} />
+      <img className={`hero3-poster${live ? ' gone' : ''}${band ? ' banded' : ''}${enabled ? '' : ' still'}`} style={posterStyle} src={`/posters/hero-${sample.id}.jpg`} alt="" aria-hidden="true" {...{ fetchpriority: 'high' }} />
     </>
   );
 }

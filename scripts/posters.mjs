@@ -78,4 +78,33 @@ if (!only || only.startsWith('compare')) {
   await settle(page);
   await shoot(page, path.join(OUT, 'compare-structural.jpg'));
 }
+if (!only || only === 'hero') {
+  // the home hero's placeholder (shown before the 3D arrives, and on phones): the live hero
+  // itself, at its opening pose, cropped to the band it occupies, so the two line up exactly
+  const hero = await browser.newContext({ viewport: { width: 1600, height: 1000 }, deviceScaleFactor: 2 });
+  const hp = await hero.newPage();
+  await hp.goto(`${BASE}/`);
+  await hp.waitForFunction(() => window.__heroEngine?.load.phase === 'ready', null, { timeout: 60000 });
+  await hp.evaluate(() => {
+    const e = window.__heroEngine;
+    e.rig.autoOrbit = 0;
+    e.setQuality('ultra');
+    e.resetView(0);
+    const st = document.createElement('style');
+    st.textContent = '.hero3 > :not(.hero3-stage), .site-nav { visibility: hidden !important; }';
+    document.head.appendChild(st);
+  });
+  await hp.waitForTimeout(3000);
+  const clip = await hp.evaluate(() => {
+    const r = document.querySelector('.hero3').getBoundingClientRect();
+    const [top, bottom] = window.__heroEngine.band;
+    return { x: r.left, y: r.top + top * r.height, width: r.width, height: (bottom - top) * r.height };
+  });
+  const id = await hp.evaluate(() => document.querySelector('[data-testid=hero-scene]') && window.__heroEngine.info?.name);
+  const sample = samples.find((s) => s.originalName === id);
+  const file = path.join(OUT, `hero-${sample?.id ?? 'unknown'}.jpg`);
+  await hp.screenshot({ path: file, type: 'jpeg', quality: 86, clip });
+  console.log('wrote', path.relative(ROOT, file), Math.round(fs.statSync(file).size / 1024), 'KB');
+  await hero.close();
+}
 await browser.close();

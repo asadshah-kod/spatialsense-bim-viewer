@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { angleDelta, damp, dampFactor, decay } from './damping';
-import { coreBounds, fitClipPlanes, framePose, framePoseForBox, framingBox, type OrbitPose, poseToPosition, robustBounds, type Vec3 } from './framing';
+import { coreBounds, fitClipPlanes, framePose, framePoseForBox, framePoseTurntable, framingBox, type OrbitPose, poseToPosition, robustBounds, strayMarkers, type Vec3 } from './framing';
 
 describe('frame-rate-independent damping', () => {
   const run = (hz: number, seconds: number) => {
@@ -151,6 +151,34 @@ describe('framing and clip planes', () => {
     // a model made only of markers is framed whole
     expect(framingBox([far])!.min).toEqual(far.min);
     expect(framingBox([])).toBeNull();
+  });
+
+  it('finds the markers that stand apart from the model, not the ones under it', () => {
+    const items = [
+      { min: [-3.5, 0.3, -5] as Vec3, max: [1.7, 0.6, 0.8] as Vec3, marker: false }, // slab
+      { min: [-4.2, 3.4, -5.5] as Vec3, max: [2.4, 6.3, 1.1] as Vec3, marker: false }, // roof
+      { min: [-3.3, 0, -4.9] as Vec3, max: [1.6, 0.2999, 0.5] as Vec3, marker: true }, // base plate just under the floor
+      { min: [-6.7, 0.6, 2.8] as Vec3, max: [-5.7, 1.6, 3.8] as Vec3, marker: true }, // cube beside it
+      { min: [-36.8, -0.7, 16.7] as Vec3, max: [-34.3, -0.7, 19.2] as Vec3, marker: true }, // far proxy
+    ];
+    expect(strayMarkers(items)).toEqual([3, 4]);
+    expect(strayMarkers(items.filter((i) => i.marker))).toEqual([]); // nothing to stand apart from
+  });
+
+  it('keeps a turning model on screen at every angle, filling the view at its widest', () => {
+    const min: Vec3 = [-4.2, 0, -5.5];
+    const max: Vec3 = [2.4, 6.3, 1.1];
+    const house = box(min, max);
+    const pose = framePoseTurntable(house, 50, 1.6);
+    let fill = 0;
+    for (let k = 0; k < 36; k++) {
+      const turned = { ...pose, yaw: (k / 36) * Math.PI * 2 };
+      const pts = corners(min, max).map((c) => onScreen(turned, c, 50, 1.6));
+      const extent = Math.max(...pts.map((p) => Math.max(Math.abs(p.x), Math.abs(p.y))));
+      expect(extent).toBeLessThanOrEqual(1.0005);
+      fill = Math.max(fill, extent);
+    }
+    expect(fill).toBeGreaterThan(0.9);
   });
 
   it('puts far just past the scene and near in front of the content', () => {
