@@ -13,7 +13,7 @@ import type {
   SceneSource,
 } from '../../types/scene';
 import { OrbitRig } from '../camera/OrbitRig';
-import { fitClipPlanes, framePoseForBox, framePoseTurntable, framingBox, type ItemBox, type OrbitPose, type RobustBounds, strayMarkers } from '../camera/framing';
+import { fitClipPlanes, framePoseForBox, framingBox, type ItemBox, type OrbitPose, type RobustBounds } from '../camera/framing';
 import { describeLoadError, fetchWithProgress, readFileWithProgress, resolveFormat, sourceName, sourceSize } from '../loaders/sceneSource';
 import { FrameStats } from '../rendering/FrameStats';
 import { AdaptiveResolution, classifyGpu, defaultQualityFor, graphicsQualityFor, presetFor, type QualityPreset } from '../rendering/quality';
@@ -135,18 +135,12 @@ export class BimViewerEngine extends Emitter<EngineEvents> {
     if (!this.hidden) this.requestRender();
   };
 
-  private readonly showcase: boolean;
   private sizeDirty = true;
   private readonly sizeTmp = new THREE.Vector2();
-  /** Showcase only: vertical band [top, bottom] (fractions of the canvas height) the subject must fit in. */
-  private band: [number, number] = [0.32, 0.88];
-  /** Paused engines schedule no frames (e.g. the landing hero once scrolled off-screen). */
+  /** Paused engines schedule no frames. */
   private paused = false;
 
-  constructor(
-    private readonly host: HTMLElement,
-    opts: { mode?: 'viewer' | 'showcase' } = {},
-  ) {
+  constructor(private readonly host: HTMLElement) {
     super();
     this.canvas = document.createElement('canvas');
     this.canvas.className = 'splat-canvas';
@@ -170,9 +164,7 @@ export class BimViewerEngine extends Emitter<EngineEvents> {
     this.edges.setVisible(this.preset.edges);
     this.edges.setHideWhileMoving(true);
 
-    this.showcase = opts.mode === 'showcase';
-    this.rig = new OrbitRig(this.camera, this.canvas, this.showcase ? { wheel: false, keyboard: false } : {});
-    if (this.showcase) this.rig.autoOrbit = 0.06;
+    this.rig = new OrbitRig(this.camera, this.canvas);
     this.rig.onInput = () => this.requestRender();
     this.rig.onFocusRequest = (ndc) => {
       // a measuring click pair is not a focus request
@@ -556,16 +548,7 @@ export class BimViewerEngine extends Emitter<EngineEvents> {
       for (const [name, items] of Object.entries(facts.byCategory)) if (MARKER_CLASSES.test(name)) for (const id of items) markers.add(id);
       const boxes = await this.call(model.getBoxes(facts.ids)).catch(() => null);
       if (boxes?.length === facts.ids.length) {
-        let items: ItemBox[] = boxes.map((b, i) => ({ min: b.min.toArray(), max: b.max.toArray(), marker: markers.has(facts.ids[i]!) }));
-        if (this.showcase) {
-          // the hero shows the model itself: markers standing apart from it are hidden, by id
-          const stray = strayMarkers(items);
-          if (stray.length) {
-            await this.call(model.setVisible(stray.map((k) => facts.ids[k]!), false)).catch(() => {});
-            const hidden = new Set(stray);
-            items = items.filter((_, k) => !hidden.has(k));
-          }
-        }
+        const items: ItemBox[] = boxes.map((b, i) => ({ min: b.min.toArray(), max: b.max.toArray(), marker: markers.has(facts.ids[i]!) }));
         const f = framingBox(items);
         if (f) this.frame = toBounds(f.min, f.max, facts.ids.length);
       }
@@ -576,15 +559,9 @@ export class BimViewerEngine extends Emitter<EngineEvents> {
     this.rig.maxDistance = this.bounds.radius * 30;
   }
 
-  /** The opening view. The hero turns, so it fits every turntable angle; the viewer fits the box. */
+  /** The opening view: the model's box fitted to the screen. */
   private homeFor(frame: RobustBounds, angles?: { yaw: number; pitch: number }): OrbitPose {
-    if (!this.showcase) return framePoseForBox(frame, FOV, this.camera.aspect, angles);
-    // showcase hero: fit the model into the free band between the text and the actions at
-    // every angle it turns through, so it fills the band and can never overlap them
-    // the band is a horizontal strip of the view: same width, `band` of the height
-    const band = Math.max(0.2, this.band[1] - this.band[0]);
-    const bandFov = (2 * Math.atan(Math.tan((FOV * Math.PI) / 360) * band) * 180) / Math.PI;
-    return framePoseTurntable(frame, bandFov, this.camera.aspect / band, angles?.yaw, angles?.pitch);
+    return framePoseForBox(frame, FOV, this.camera.aspect, angles);
   }
 
   private frameInitial(): void {
@@ -778,31 +755,10 @@ export class BimViewerEngine extends Emitter<EngineEvents> {
     }
   }
 
-  /**
-   * Showcase only: keep the model inside this vertical band of the canvas (fractions 0–1).
-   * Re-frames immediately unless the visitor has already turned it themselves.
-   */
-  setFrameBand(top: number, bottom: number): void {
-    const t = Math.min(0.9, Math.max(0, top));
-    const b = Math.min(1, Math.max(t + 0.1, bottom));
-    if (Math.abs(t - this.band[0]) < 0.004 && Math.abs(b - this.band[1]) < 0.004) return;
-    this.band = [t, b];
-    this.resize();
-    if (this.frame && this.homePose && !this.rig.hasInteracted) {
-      const prev = this.rig.getPose();
-      const pose = this.homeFor(this.frame);
-      this.homePose = pose;
-      this.rig.setPose({ ...prev, distance: pose.distance, target: pose.target }, 0);
-    }
-  }
-
   private resize(): void {
     const w = Math.max(1, this.host.clientWidth);
     const h = Math.max(1, this.host.clientHeight);
     this.camera.aspect = w / h;
-    // showcase (landing hero): centre the subject on the free band (see setFrameBand)
-    if (this.showcase) this.camera.setViewOffset(w, h, 0, -h * ((this.band[0] + this.band[1]) / 2 - 0.5), w, h);
-    else this.camera.clearViewOffset();
     this.camera.updateProjectionMatrix();
     this.preset = this.computePreset(this.quality);
     this.applyPixelRatio();

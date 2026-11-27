@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 import { HERO_SAMPLE_ID, SAMPLES, type Sample, visibleSamples } from '../../content/samples';
 import { MAX_IFC_MB } from '../../engine/loaders/formats';
@@ -8,7 +8,7 @@ import { navigate, navigateWithTransition } from '../../router';
 import { Icon, type IconName } from '../common/Icon';
 import { CompareSlider } from './CompareSlider';
 import { Gallery } from './Gallery';
-import { HeroScene, offsetWithin } from './HeroScene';
+import { HeroField, offsetWithin } from './HeroField';
 import { AppLink, Reveal, SiteFooter } from './SiteChrome';
 
 const STORY_SAMPLE_ID = 'infra-bridge';
@@ -38,16 +38,15 @@ function SceneLink({ sample, children }: { sample: Sample; children: React.React
 
 export function Home({ onOpenFile }: { onOpenFile: () => void }) {
   const samples = visibleSamples();
+  // the collection leads with other models and ends with this one, as before
   const hero = samples.find((s) => s.id === HERO_SAMPLE_ID) ?? samples[0]!;
   const story = samples.find((s) => s.id === STORY_SAMPLE_ID) ?? samples[1] ?? hero;
   // compare slider: two discipline models of the same buildingSMART building, same viewpoint
   const architecture = SAMPLES.find((s) => s.id === 'building-architecture');
   const structure = SAMPLES.find((s) => s.id === 'building-structural');
-  const [live, setLive] = useState(false);
-  const [liveEnabled, setLiveEnabled] = useState(true);
   const heroRef = useRef<HTMLElement>(null);
-  // Intro: the headline waits in the centre, then glides up into place as the 3D arrives.
-  // Capped so nobody waits on a slow network; skipped for reduced motion and poster-only mode.
+  // Intro: the headline waits in the centre, then glides up into place as the field arrives.
+  // Capped so nobody waits; skipped for reduced motion.
   const [settled, setSettled] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   const [introY, setIntroY] = useState(0);
   useLayoutEffect(() => {
@@ -60,16 +59,13 @@ export function Home({ onOpenFile }: { onOpenFile: () => void }) {
     const to = offsetWithin(sub, hero) + sub.offsetHeight;
     setIntroY(Math.max(0, hero.offsetHeight / 2 - (from + to) / 2));
   }, []);
+  const onFieldReady = useCallback(() => {
+    window.setTimeout(() => setSettled(true), 250);
+  }, []);
   useEffect(() => {
-    if (settled) return;
-    if (!liveEnabled) return setSettled(true);
-    if (live) {
-      const id = window.setTimeout(() => setSettled(true), 120);
-      return () => window.clearTimeout(id);
-    }
-    const cap = window.setTimeout(() => setSettled(true), 6000);
+    const cap = window.setTimeout(() => setSettled(true), 1500);
     return () => window.clearTimeout(cap);
-  }, [live, liveEnabled, settled]);
+  }, []);
 
   useEffect(() => {
     const ref = document.referrer && !document.referrer.startsWith(location.origin) ? 'referral' : 'direct';
@@ -80,14 +76,11 @@ export function Home({ onOpenFile }: { onOpenFile: () => void }) {
   return (
     <>
       <section ref={heroRef} className={`hero3${settled ? ' settled' : ' intro'}`} style={{ '--intro-y': `${introY}px` } as React.CSSProperties} aria-labelledby="hero-title">
-        <HeroScene sample={hero} onLive={setLive} onModeKnown={setLiveEnabled} />
+        <HeroField onReady={onFieldReady} />
         <div className="hero3-top">
           <p className="hero3-kicker">BIM / IFC viewer</p>
           <h1 id="hero-title">Explore your model in 3D.</h1>
           <p className="hero3-sub">Open an IFC model in your browser. Nothing to install, and your files never leave your device.</p>
-          <div className="hero3-wait" aria-hidden>
-            <span />
-          </div>
         </div>
         <div className="hero3-bottom">
           <div className="hero3-ctas">
@@ -98,14 +91,9 @@ export function Home({ onOpenFile }: { onOpenFile: () => void }) {
               Explore the gallery
             </button>
           </div>
-        </div>
-        <div className={`hero3-hint${live ? ' live' : ''}`} aria-live="polite">
-          <span className="dot" />
-          {liveEnabled ? (live ? 'Live 3D · drag to turn it' : 'Loading the 3D model…') : 'Tap Explore the gallery to view in 3D'}
-        </div>
-        <div className="hero3-caption">
-          <b>{hero.title}</b>
-          {hero.credit.author} · <a href={hero.credit.licenseUrl ?? hero.credit.sourceUrl} target="_blank" rel="noopener noreferrer">{hero.credit.license}</a>
+          <a className="hero3-by" href={spatialSenseUrl('hero')} onClick={() => track('upgrade_cta_clicked', { cta_id: 'hero_by_spatialsense', placement: 'hero' })}>
+            By SpatialSense · reality capture for construction teams <Icon name="arrowRight" />
+          </a>
         </div>
       </section>
 

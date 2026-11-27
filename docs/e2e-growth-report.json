@@ -1,5 +1,5 @@
 {
-  "when": "2026-11-27T06:43:26.936Z",
+  "when": "2026-11-27T07:18:48.031Z",
   "checks": [
     {
       "name": "home: hero heading visible",
@@ -7,9 +7,19 @@
       "detail": ""
     },
     {
-      "name": "home: live hero model renders",
+      "name": "home: hero field canvas renders and moves; intro settles",
       "ok": true,
-      "detail": "Building-Architecture.ifc · first frame 349 ms · 307 triangles"
+      "detail": "frames differ: true"
+    },
+    {
+      "name": "home: no model loaded for the hero; no model, hint or credit in it",
+      "ok": true,
+      "detail": "no .frag/.ifc requests"
+    },
+    {
+      "name": "home: \"By SpatialSense\" line under the CTAs, as on the Splat Viewer",
+      "ok": true,
+      "detail": "https://www.spatialsense.app/?utm_source=bim_viewer&utm_medium=hero&utm_campaign=free_viewer"
     },
     {
       "name": "home: SEO meta + JSON-LD",
@@ -17,9 +27,9 @@
       "detail": "Free Online IFC Viewer: open BIM models in 3D | SpatialSense · WebSite, SoftwareApplication"
     },
     {
-      "name": "home: drag turns the hero model",
+      "name": "home: hero CTAs open the file picker and the gallery",
       "ok": true,
-      "detail": "yaw 0.65 → -0.55"
+      "detail": ""
     },
     {
       "name": "home: wheel over hero scrolls the page (not trapped)",
@@ -42,9 +52,9 @@
       "detail": ""
     },
     {
-      "name": "home: hero engine pauses when scrolled off-screen",
+      "name": "home: hero field stops drawing when scrolled off-screen",
       "ok": true,
-      "detail": ""
+      "detail": "hero bottom -3035 px · 0 frames requested in 1 s · pixels unchanged: true"
     },
     {
       "name": "lead: validates required fields",
@@ -74,7 +84,7 @@
     {
       "name": "sample: pre-converted model opens fast, without converting in the browser",
       "ok": true,
-      "detail": "Advanced Project: 3.3 MB .frag (IFC 42 MB) · first frame 859 ms (wall 924 ms)"
+      "detail": "Advanced Project: 3.3 MB .frag (IFC 42 MB) · first frame 876 ms (wall 956 ms)"
     },
     {
       "name": "sample: per-model SEO meta, OG image and 3DModel JSON-LD",
@@ -129,7 +139,7 @@
     {
       "name": "capture: exports a PNG of the current view",
       "ok": true,
-      "detail": "AdvancedProject-spatialsense.png · 2160×1350 · 176 KB"
+      "detail": "AdvancedProject-spatialsense.png · 2160×1350 · 174 KB"
     },
     {
       "name": "sample → product prompt appears after exploring (not before)",
@@ -172,7 +182,7 @@
       "detail": "11 events checked"
     },
     {
-      "name": "mobile: poster-only hero (no model download), no horizontal overflow",
+      "name": "mobile: hero field renders, no horizontal overflow",
       "ok": true,
       "detail": ""
     },

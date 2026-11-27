@@ -89,122 +89,28 @@
 .b.lg { height: 52px; padding: 0 26px; font-size: 16px; }
 .b:focus-visible { outline: 2px solid var(--brand); outline-offset: 3px; }
 
-/* ── Hero: one subject, centred, studio-lit ─────────── */
-.hero3 {
-  position: relative;
-  height: max(640px, min(100svh, 1000px));
-  margin-top: -60px;
-  overflow: hidden;
-  isolation: isolate;
-  background: radial-gradient(60% 55% at 50% 58%, #121216 0%, var(--ink-0) 72%);
-}
-.hero3-stage { position: absolute; inset: 0; z-index: -1; }
-.hero3-stage .splat-canvas { cursor: grab; }
-.hero3-poster { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: -1; transition: opacity 1200ms ease; pointer-events: none; }
-.hero3-poster.gone { opacity: 0; }
-/* placeholder fitted to the same free band as the live scene, softly out of focus until it arrives */
-.hero3-poster.banded {
-  inset: auto 0 auto 0;
-  top: var(--band-top);
-  height: var(--band-h);
-  object-fit: contain;
-  filter: blur(6px) brightness(0.85);
-  -webkit-mask-image: radial-gradient(closest-side, #000 72%, transparent 100%);
-  mask-image: radial-gradient(closest-side, #000 72%, transparent 100%);
-  transition: opacity 1200ms ease, filter 1200ms ease;
-}
-.hero3-poster.banded.gone { filter: blur(0) brightness(1); }
-/* Phones keep this poster: it is the picture, not a stand-in, so the car stays sharp.
-   A soft edge hides the poster's black rectangle against the page. */
-.hero3-poster.banded.still {
-  filter: none;
-  object-fit: cover;
-  object-position: center 58%;
-  -webkit-mask-image: radial-gradient(ellipse at center, #000 62%, transparent 88%);
-  mask-image: radial-gradient(ellipse at center, #000 62%, transparent 88%);
-}
-.hero3-stage .splat-canvas { opacity: 0; }
-.hero3-stage.live .splat-canvas { opacity: 1; animation: hero-focus 1400ms cubic-bezier(0.2, 0.7, 0.2, 1) both; }
-@keyframes hero-focus { from { opacity: 0; filter: blur(10px); } to { opacity: 1; filter: none; } }
-@media (prefers-reduced-motion: reduce) { .hero3-stage.live .splat-canvas { animation: none; } }
-
-/* Intro: headline centred alone, then it glides up into place as the scene comes into focus */
-.hero3-top { transition: translate 1150ms cubic-bezier(0.65, 0, 0.2, 1), scale 1150ms cubic-bezier(0.65, 0, 0.2, 1); }
+/* ── Hero: a slowly turning field of BIM pieces (copied from the SpatialSense Splat Viewer) ── */
+.hero3 { position: relative; height: max(640px,min(100svh,1000px)); margin-top: -60px; overflow: hidden; isolation: isolate; background: radial-gradient(60% 55% at 50% 58%,#121216 0%,var(--ink-0) 72%); }
+.hero3-field { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1; pointer-events: none; transition: opacity .9s ease; }
+.hero3.intro .hero3-field { opacity: .55; }
+.hero3-top { transition: translate 1.15s cubic-bezier(.65,0,.2,1),scale 1.15s cubic-bezier(.65,0,.2,1); }
 .hero3.intro .hero3-top { translate: 0 var(--intro-y, 0px); scale: 1.03; }
-.hero3-bottom, .hero3-hint, .hero3-caption { transition: opacity 700ms ease 650ms, translate 800ms cubic-bezier(0.2, 0.7, 0.2, 1) 650ms; }
-.hero3.intro .hero3-bottom, .hero3.intro .hero3-hint, .hero3.intro .hero3-caption { opacity: 0; translate: 0 14px; pointer-events: none; transition: none; }
-.hero3.intro .hero3-poster { opacity: 0; }
-/* the same hairline as the viewer's loading veil, only while the headline waits */
-.hero3-wait { position: absolute; left: 50%; width: 160px; height: 1px; margin: 30px 0 0 -80px; overflow: hidden; background: rgba(255, 255, 255, 0.1); opacity: 0; transition: opacity 400ms ease; }
-.hero3-wait span { position: absolute; inset: 0; width: 34%; background: rgba(255, 255, 255, 0.8); animation: hairline 1.6s cubic-bezier(0.45, 0, 0.55, 1) infinite; }
-.hero3.intro .hero3-wait { opacity: 1; transition-delay: 500ms; }
-.hero3.settled .hero3-wait span { animation: none; }
-@media (prefers-reduced-motion: reduce) {
-  .hero3-top, .hero3-bottom, .hero3-hint, .hero3-caption { transition: none; }
+.hero3-bottom { transition: opacity .7s ease .65s,translate .8s cubic-bezier(.2,.7,.2,1) .65s; }
+.hero3.intro .hero3-bottom { opacity: 0; translate: 0 14px; pointer-events: none; transition: none; }
+@media (prefers-reduced-motion:reduce) {
+  .hero3-top, .hero3-bottom { transition: none; }
 }
-.hero3::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
-  background:
-    linear-gradient(180deg, rgba(5, 5, 6, 0.92) 0%, rgba(5, 5, 6, 0) 30%),
-    linear-gradient(0deg, var(--ink-0) 0%, rgba(5, 5, 6, 0) 28%);
-}
-.hero3-top { position: relative; z-index: 1; text-align: center; padding: calc(60px + clamp(28px, 7vh, 84px)) 24px 0; pointer-events: none; }
-.hero3-kicker { font-size: 13px; font-weight: 600; letter-spacing: 0.16em; text-transform: uppercase; color: var(--fg-2); margin: 0 0 18px; }
-.hero3 h1 {
-  margin: 0 auto;
-  max-width: 16ch;
-  font-size: clamp(44px, 7.2vw, 108px);
-  line-height: 0.96;
-  letter-spacing: -0.048em;
-  font-weight: 650;
-  text-wrap: balance;
-}
-.hero3-sub { margin: 20px auto 0; max-width: 480px; color: var(--fg-2); font-size: clamp(16px, 1.4vw, 18px); line-height: 1.5; text-wrap: balance; }
-.hero3-bottom {
-  position: absolute;
-  z-index: 1;
-  left: 0;
-  right: 0;
-  bottom: clamp(28px, 6vh, 64px);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 18px;
-  padding: 0 24px;
-  text-align: center;
-}
+.hero3:after { content: ""; position: absolute; inset: 0; z-index: 0; pointer-events: none; background: linear-gradient(180deg,#050506eb,#05050600 30%),linear-gradient(0deg,var(--ink-0) 0%,rgba(5,5,6,0) 28%); }
+.hero3-top { position: relative; z-index: 1; text-align: center; padding: calc(60px + clamp(28px,7vh,84px)) 24px 0; pointer-events: none; }
+.hero3-kicker { font-size: 13px; font-weight: 600; letter-spacing: .16em; text-transform: uppercase; color: var(--fg-2); margin: 0 0 18px; }
+.hero3 h1 { margin: 0 auto; max-width: 16ch; font-size: clamp(44px,7.2vw,108px); line-height: .96; letter-spacing: -.048em; font-weight: 650; text-wrap: balance; }
+.hero3-sub { margin: 20px auto 0; max-width: 480px; color: var(--fg-2); font-size: clamp(16px,1.4vw,18px); line-height: 1.5; text-wrap: balance; }
+.hero3-bottom { position: absolute; z-index: 1; left: 0; right: 0; bottom: clamp(28px,6vh,64px); display: flex; flex-direction: column; align-items: center; gap: 18px; padding: 0 24px; text-align: center; }
 .hero3-bottom p { margin: 0; max-width: 520px; color: var(--fg-2); font-size: 17px; line-height: 1.5; }
 .hero3-ctas { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
-.hero3-caption {
-  position: absolute;
-  z-index: 1;
-  right: 32px;
-  bottom: clamp(28px, 6vh, 64px);
-  text-align: right;
-  font-size: 12px;
-  line-height: 1.5;
-  color: var(--fg-3);
-  max-width: 260px;
-}
-.hero3-caption b { display: block; color: var(--fg-2); font-weight: 600; }
-.hero3-caption a { color: inherit; }
-.hero3-hint {
-  position: absolute;
-  z-index: 1;
-  left: 32px;
-  bottom: clamp(28px, 6vh, 64px);
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 12px;
-  color: var(--fg-3);
-}
-.hero3-hint .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--fg-3); }
-.hero3-hint.live .dot { background: #4ade80; }
+.hero3-by { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--fg-3); text-decoration: none; transition: color .16s ease; }
+.hero3-by:hover { color: var(--fg); }
+.hero3-by svg { width: 14px; height: 14px; }
 
 /* ── Section headings (editorial) ────────────────────── */
 .sx { padding: clamp(80px, 12vw, 150px) 0 0; }
@@ -419,7 +325,6 @@ body.poster-mode .usecase { display: none !important; }
   .art, .art.wide, .art.tall, .art.feature { grid-column: auto; grid-row: auto; aspect-ratio: 4 / 5; }
   .art.feature { aspect-ratio: 4 / 5; }
   .art .go { opacity: 1; transform: none; }
-  .hero3-caption, .hero3-hint { display: none; }
   .hero3-bottom { bottom: max(28px, calc(12px + env(safe-area-inset-bottom, 0px))); }
   .hero3-ctas { width: min(100%, 320px); }
   .hero3-ctas .b { flex: 1 1 auto; }

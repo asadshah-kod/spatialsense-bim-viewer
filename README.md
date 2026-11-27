@@ -35,7 +35,7 @@ The site origin used in canonical URLs, Open Graph tags, JSON-LD and the sitemap
 
 | Route | What it is |
 |---|---|
-| `/` | Home: live hero model (the buildingSMART house, drag to turn it), featured gallery, architecture-vs-structure compare slider, product truths, SpatialSense workflow bridge |
+| `/` | Home: hero with a slowly turning sphere of BIM pieces (the Splat Viewer's hero, ported), featured gallery, architecture-vs-structure compare slider, product truths, SpatialSense workflow bridge |
 | `/explore` | Gallery with category filters (only categories that have models) |
 | `/explore/:id` | A sample in the viewer, opened from its pre-converted `.frag` |
 | `/view` | Local file viewer (files never leave the device); without a file it offers to open one |
@@ -140,7 +140,7 @@ Playwright is **not** a dependency of this app. The scripts use `PLAYWRIGHT_MODU
 
 `e2e.mjs` checks: landing; unsupported `.rvt`/`.las`/`.glb`/`.splat`/`.dwg` messages; a renamed non-IFC rejected before conversion; local IFC conversion with real progress and phases in order; framing and fitted clip planes; render on demand (0 frames idle, before and after moving); orbit/zoom smoothness and long tasks; double-click focus; quality change without reload; inspector; fullscreen; distance measurement with a metre label; every locked tool opening its gate; a second (IFC4.3) model; GPU geometry/texture counts across repeated open/close; canvas removal on leaving; no uncaught page errors.
 
-`e2e-growth.mjs` checks: live hero model, drag to turn, no scroll trap, hero pausing off-screen, compare slider, lead validation and hand-off, gallery filters, credits, a deep-linked sample with per-page SEO meta and JSON-LD, the scene report and its advice, the Share pill and the tools menu gates, PNG export, the use-case prompt, the blog index and a post (metadata, in-article links), analytics privacy, `/view` without a file, mobile.
+`e2e-growth.mjs` checks: hero field drawing and moving, no model loaded for it, its CTAs and "By SpatialSense" link, no scroll trap, the field stopping off-screen, compare slider, lead validation and hand-off, gallery filters, credits, a deep-linked sample with per-page SEO meta and JSON-LD, the scene report and its advice, the Share pill and the tools menu gates, PNG export, the use-case prompt, the blog index and a post (metadata, in-article links), analytics privacy, `/view` without a file, mobile.
 
 ### Results on 2026-11-26
 
@@ -151,7 +151,6 @@ Intel UHD Graphics (Comet Lake GT2, Mesa driver, ANGLE on Vulkan), Chrome 156.0.
 | AdvancedProject.ifc (local, 44 MB, IFC2X3, 1,775 elements, 10 storeys) | 7.0 s, real progress throughout | 7.8 s | 55 fps, p95 16.8 ms, 2 long tasks (max 93 ms) | Balanced (2160×1350): 60 fps, 0 long tasks; Performance: 58 fps |
 | Infra-Bridge IFC4.3 (local, 1.7 MB, 48 elements) | 0.46 s | 0.79 s | 60 fps, 0 long tasks | |
 | Advanced Project sample (3.3 MB `.frag`) | — (converted at build: 7.1 s in Node) | 0.78 s | — | Gallery path: no conversion in the browser |
-| Hero (Building-Architecture `.frag`, 15 KB) | — | 0.35 s | — | |
 | Idle, after load and after moving | — | — | **0 frames rendered** | Render on demand; converged models frozen |
 | Repeated open/close (one engine) | — | — | closed-state textures/geometries 0/0 → 0/0 → 0/0 | No leak |
 

@@ -60,24 +60,64 @@ const meta = () =>
   }));
 
 // ── Home ──
+/** A fingerprint of what the hero field canvas shows right now (null when it is blank). */
+const fieldPrint = (pg) =>
+  pg.evaluate(() => {
+    const c = document.querySelector('[data-testid=hero-field]');
+    if (!c || !c.width) return null;
+    const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+    let lit = 0;
+    let sum = 0;
+    for (let i = 0; i < d.length; i += 4 * 97) {
+      const v = d[i] + d[i + 1] + d[i + 2];
+      if (v > 30) lit++;
+      sum = (sum * 31 + v) % 1e9;
+    }
+    return lit ? `${lit}:${sum}` : null;
+  });
+const modelRequests = [];
+page.on('request', (r) => {
+  if (/\.(frag|ifc)(\?|$)/.test(r.url())) modelRequests.push(new URL(r.url()).pathname);
+});
 await page.goto(`${BASE}/`);
 check('home: hero heading visible', await page.getByRole('heading', { name: /Explore your model in 3D/ }).isVisible());
-const heroPh = await waitPhase(['ready'], 60000, '__heroEngine');
-const heroInfo = await page.evaluate(() => ({ first: window.__heroEngine?.load.firstLightMs, triangles: window.__heroEngine?.getStats().triangles, name: window.__heroEngine?.info?.name }));
-check('home: live hero model renders', heroPh === 'ready' && heroInfo.triangles > 0, `${heroInfo.name} · first frame ${Math.round(heroInfo.first)} ms · ${heroInfo.triangles} triangles`);
-await page.waitForTimeout(2500);
-await page.screenshot({ path: path.join(SHOTS, '10-home-hero.png') });
+await page.waitForTimeout(2600);
+const f1 = await fieldPrint(page);
+await page.waitForTimeout(400);
+const f2 = await fieldPrint(page);
+const heroDom = await page.evaluate(() => ({
+  settled: document.querySelector('.hero3')?.classList.contains('settled'),
+  canvas: document.querySelector('.hero3 > canvas.hero3-field') !== null,
+  by: document.querySelector('.hero3-bottom .hero3-by')?.textContent?.trim(),
+  byHref: document.querySelector('.hero3-by')?.getAttribute('href'),
+  gone: ['.hero3-stage', '.hero3-poster', '.hero3-hint', '.hero3-caption'].filter((sel) => document.querySelector(sel)),
+}));
+check('home: hero field canvas renders and moves; intro settles', heroDom.canvas && heroDom.settled && !!f1 && !!f2 && f1 !== f2, `frames differ: ${f1 !== f2}`);
+check('home: no model loaded for the hero; no model, hint or credit in it', modelRequests.length === 0 && heroDom.gone.length === 0, modelRequests.join(', ') || 'no .frag/.ifc requests');
+const byUrl = heroDom.byHref ? new URL(heroDom.byHref) : null;
+check(
+  'home: "By SpatialSense" line under the CTAs, as on the Splat Viewer',
+  heroDom.by === 'By SpatialSense · reality capture for construction teams' && byUrl?.searchParams.get('utm_source') === 'bim_viewer' && byUrl?.searchParams.get('utm_medium') === 'hero',
+  heroDom.byHref ?? '',
+);
 let m = await meta();
 check('home: SEO meta + JSON-LD', /IFC Viewer/.test(m.title) && m.desc?.length > 50 && m.canonical?.endsWith('/') && m.og?.endsWith('.jpg') && m.ld.includes('SoftwareApplication'), `${m.title} · ${m.ld.join(', ')}`);
-// drag turns the hero model
-const yawA = await page.evaluate(() => window.__heroEngine.rig.getGoal().yaw);
-await page.mouse.move(720, 620);
-await page.mouse.down();
-await page.mouse.move(900, 620, { steps: 15 });
-await page.mouse.up();
-await page.waitForTimeout(300);
-const yawB = await page.evaluate(() => window.__heroEngine.rig.getGoal().yaw);
-check('home: drag turns the hero model', Math.abs(yawB - yawA) > 0.1, `yaw ${yawA.toFixed(2)} → ${yawB.toFixed(2)}`);
+// CTAs: "Open your file" opens the file picker; "Explore the gallery" goes to /explore
+const [chooser] = await Promise.all([page.waitForEvent('filechooser', { timeout: 3000 }).catch(() => null), page.click('[data-testid=hero-open]')]);
+await page.click('[data-testid=hero-explore]');
+await page.waitForTimeout(500);
+check('home: hero CTAs open the file picker and the gallery', !!chooser && page.url().endsWith('/explore'));
+// the reference screenshot, at the size the Splat Viewer hero was compared at
+{
+  const ref = await browser.newContext({ viewport: { width: 1925, height: 967 }, deviceScaleFactor: 1 });
+  const rp = await ref.newPage();
+  await rp.goto(`${BASE}/`);
+  await rp.waitForTimeout(3500);
+  await rp.screenshot({ path: path.join(SHOTS, '10-home-hero.png') });
+  await ref.close();
+}
+await page.goto(`${BASE}/`);
+await page.waitForTimeout(1800);
 // hero must not trap page scrolling
 const y0 = await page.evaluate(() => document.querySelector('.site').scrollTop);
 await page.mouse.move(900, 400);
@@ -103,8 +143,26 @@ await page.waitForTimeout(800);
 await page.screenshot({ path: path.join(SHOTS, '12-home-compare.png') });
 const leadOnHome = await page.locator('[data-testid=lead-form]').count();
 check('home: no sales form interrupting the page', leadOnHome === 0);
-const heroPaused = await page.evaluate(() => window.__heroEngine?.paused);
-check('home: hero engine pauses when scrolled off-screen', heroPaused === true);
+// scrolled off-screen, the field stops drawing: no animation frames are requested, and the
+// pixels stay the same a second later
+const offTop = await page.evaluate(() => document.querySelector('.hero3').getBoundingClientRect().bottom);
+// the first read moves Chrome's canvas from GPU to CPU raster (a few pixel values shift): warm up
+await fieldPrint(page);
+const g1 = await fieldPrint(page);
+const rafs = await page.evaluate(
+  () =>
+    new Promise((resolve) => {
+      let n = 0;
+      const orig = window.requestAnimationFrame;
+      window.requestAnimationFrame = (cb) => (n++, orig(cb));
+      setTimeout(() => {
+        window.requestAnimationFrame = orig;
+        resolve(n);
+      }, 1000);
+    }),
+);
+const g2 = await fieldPrint(page);
+check('home: hero field stops drawing when scrolled off-screen', offTop < 0 && g1 === g2 && rafs === 0, `hero bottom ${Math.round(offTop)} px · ${rafs} frames requested in 1 s · pixels unchanged: ${g1 === g2}`);
 
 // ── Lead form (its own page) ──
 await page.goto(`${BASE}/get-a-walkthrough`);
@@ -314,8 +372,9 @@ const mobile = await browser.newContext({ viewport: { width: 390, height: 844 },
 const mp = await mobile.newPage();
 await mp.goto(`${BASE}/`);
 await mp.waitForTimeout(2500);
-const mHero = await mp.evaluate(() => ({ engine: !!window.__heroEngine, overflow: document.documentElement.scrollWidth > window.innerWidth + 1 }));
-check('mobile: poster-only hero (no model download), no horizontal overflow', !mHero.engine && !mHero.overflow);
+const mHero = await mp.evaluate(() => ({ field: !!document.querySelector('[data-testid=hero-field]'), overflow: document.documentElement.scrollWidth > window.innerWidth + 1 }));
+const mPrint = await fieldPrint(mp);
+check('mobile: hero field renders, no horizontal overflow', mHero.field && !!mPrint && !mHero.overflow);
 await mp.screenshot({ path: path.join(SHOTS, '21-mobile-home.png') });
 await mp.goto(`${BASE}/explore`);
 await mp.waitForTimeout(1000);
