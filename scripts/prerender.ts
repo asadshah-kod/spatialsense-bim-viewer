@@ -12,6 +12,7 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
+import { formatPostDate, POSTS } from '../src/content/blog';
 import { CATEGORY_LABEL, type Sample, visibleSamples } from '../src/content/samples';
 import { jsonLdFor, pageSeo, SITE_NAME, siteOrigin } from '../src/content/seo';
 import { formatBytes, MAX_IFC_MB, schemaLabel } from '../src/engine/loaders/formats';
@@ -39,6 +40,7 @@ function body(route: Route): string {
   const nav = `<nav aria-label="Site">${[
     link('/', 'Home'),
     link('/explore', 'Gallery'),
+    link('/blog', 'Blog'),
     link('/view', 'Open an IFC file'),
     link('/credits', 'Model credits'),
     link('/get-a-walkthrough', 'Get a walkthrough'),
@@ -79,6 +81,14 @@ function body(route: Route): string {
       return `${head}<p>For fast loading, each model is converted from its original IFC to That Open Fragments; the original files are linked unchanged.</p><ul>${samples
         .map((s) => `<li>${link(`/explore/${s.id}`, s.title)}: ${credit(s)} · ${external(s.credit.sourceUrl, 'source')} · ${external(s.originalUrl, 'original IFC')} · ${esc(s.schema)}</li>`)
         .join('')}</ul>`;
+    case 'blog':
+      return `${head}<ul>${POSTS.map((p) => `<li>${link(`/blog/${p.slug}`, p.title)}: ${esc(p.description)} <time datetime="${p.date}">${esc(formatPostDate(p.date))}</time> · ${p.readingMinutes} min read</li>`).join('')}</ul>`;
+    case 'post': {
+      const p = POSTS.find((x) => x.slug === route.slug)!;
+      const more = POSTS.filter((x) => x.slug !== p.slug).slice(0, 2);
+      return `${nav}${crumbs}<article><h1>${esc(p.title)}</h1><p>${esc(p.description)}</p><p><time datetime="${p.date}">${esc(formatPostDate(p.date))}</time> · ${p.readingMinutes} min read · ${esc(p.author)}</p>
+${p.html}</article><h2>Keep reading</h2><ul>${more.map((x) => `<li>${link(`/blog/${x.slug}`, x.title)}: ${esc(x.description)}</li>`).join('')}</ul>`;
+    }
     default:
       return head;
   }
@@ -93,7 +103,8 @@ function headTags(route: Route, pathName: string): string {
     `<title>${esc(seo.title)}</title>`,
     `<meta name="description" content="${esc(seo.description)}" />`,
     `<link rel="canonical" href="${esc(url)}" />`,
-    `<meta property="og:type" content="website" />`,
+    `<meta property="og:type" content="${seo.type ?? 'website'}" />`,
+    ...(seo.publishedTime ? [`<meta property="article:published_time" content="${seo.publishedTime}" />`, `<meta property="article:modified_time" content="${seo.modifiedTime ?? seo.publishedTime}" />`] : []),
     `<meta property="og:site_name" content="${esc(SITE_NAME)}" />`,
     `<meta property="og:title" content="${esc(seo.title)}" />`,
     `<meta property="og:description" content="${esc(seo.description)}" />`,
@@ -109,7 +120,7 @@ function headTags(route: Route, pathName: string): string {
 
 const template = await readFile(path.join(DIST, 'index.html'), 'utf8');
 if (!template.includes('<div id="root"></div>')) throw new Error('dist/index.html has no empty #root to fill: run vite build first');
-const paths = ['/', '/explore', '/view', '/get-a-walkthrough', '/credits', ...samples.map((s) => `/explore/${s.id}`)];
+const paths = ['/', '/explore', '/view', '/get-a-walkthrough', '/credits', ...samples.map((s) => `/explore/${s.id}`), '/blog', ...POSTS.map((p) => `/blog/${p.slug}`)];
 
 for (const p of paths) {
   const route = parseRoute(p);

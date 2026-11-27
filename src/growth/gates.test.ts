@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { PRO_TOOLS } from '../components/viewer/GrowthPanels';
-import { SPATIALSENSE_FREE_TRIAL, spatialSenseUrl } from './links';
+import { gateCta, PRO_TOOLS } from '../components/viewer/GrowthPanels';
 
 describe('SpatialSense tool gates', () => {
   it('opens with Share exactly as the base Splat Studio has it ("scene" → "model")', () => {
@@ -30,13 +29,20 @@ describe('SpatialSense tool gates', () => {
     }
   });
 
-  it('routes every gate CTA to the UTM-tagged free trial with the tool named', () => {
+  it('sends Share to SpatialSense like the Splat Viewer, and every BIM tool to the free trial', () => {
     for (const t of PRO_TOOLS) {
-      const url = new URL(spatialSenseUrl('pro_tool', SPATIALSENSE_FREE_TRIAL, { tool: t.id }));
-      expect(url.origin + url.pathname).toBe('https://www.spatialsense.app/free-trial');
+      const cta = gateCta(t.id);
+      const url = new URL(cta.href);
       expect(url.searchParams.get('utm_source')).toBe('bim_viewer');
       expect(url.searchParams.get('utm_medium')).toBe('pro_tool');
       expect(url.searchParams.get('tool')).toBe(t.id);
+      if (t.id === 'share') {
+        expect(cta.label).toBe('Try it in SpatialSense');
+        expect(url.origin + url.pathname).toBe('https://www.spatialsense.app/');
+      } else {
+        expect(cta.label).toBe('Sign up for free today');
+        expect(url.origin + url.pathname).toBe('https://www.spatialsense.app/free-trial');
+      }
     }
   });
 });

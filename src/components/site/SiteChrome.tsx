@@ -49,6 +49,9 @@ export function SiteNav({ onOpenFile, route }: { onOpenFile: () => void; route: 
         <AppLink to="/explore" className="nav-link" aria-current={current('explore')}>
           Gallery
         </AppLink>
+        <AppLink to="/blog" className="nav-link" aria-current={current('blog')}>
+          Blog
+        </AppLink>
         <a className="nav-link" href={spatialSenseUrl('nav')} onClick={() => track('upgrade_cta_clicked', { cta_id: 'nav_spatialsense', placement: 'nav' })}>
           For teams
         </a>
@@ -70,6 +73,7 @@ export function SiteFooter() {
         <span>Local files are rendered in your browser and never uploaded.</span>
         <nav aria-label="Footer">
           <AppLink to="/explore">Gallery</AppLink>
+          <AppLink to="/blog">Blog</AppLink>
           <AppLink to="/credits">Model credits</AppLink>
           <AppLink to="/get-a-walkthrough">Get a walkthrough</AppLink>
           <a href={spatialSenseUrl('footer')}>SpatialSense</a>

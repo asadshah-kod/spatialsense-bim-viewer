@@ -32,47 +32,49 @@ export function SceneReport({
   }, []);
   return (
     <aside className="scene-report glass" aria-label="Scene report" data-testid="scene-report">
-      <header>
-        <h3>Scene report</h3>
-        <button className="icon-btn" onClick={onClose} aria-label="Close scene report">
-          <Icon name="close" />
-        </button>
-      </header>
-      <dl className="kv">
-        {report.facts.map((f) => (
-          <div key={f.label} style={{ display: 'contents' }}>
-            <dt>{f.label}</dt>
-            <dd>{f.value}</dd>
-          </div>
-        ))}
-      </dl>
-      {report.recommendations.length > 0 && (
-        <>
-          <h4 style={{ margin: '18px 0 0', fontSize: 11, letterSpacing: '0.12em', textTransform: 'uppercase', color: 'var(--text-3)' }}>What would help</h4>
-          <ul className="recs">
-            {report.recommendations.map((r) => (
-              <li key={r.id}>
-                <b>{r.title}</b>
-                <span>{r.detail}</span>
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
-      <div className="report-cta">
-        <p>Want to get more out of your BIM models?</p>
-        <a
-          className="btn primary"
-          href={spatialSenseUrl('health_report')}
-          target="_blank"
-          rel="noopener"
-          onClick={() => track('upgrade_cta_clicked', { cta_id: 'explore_processing', placement: 'health_report' })}
-          data-testid="report-cta"
-        >
-          Explore SpatialSense <Icon name="arrowRight" />
-        </a>
+      <div className="scroll-body">
+        <header>
+          <h3>Scene report</h3>
+          <button className="icon-btn" onClick={onClose} aria-label="Close scene report">
+            <Icon name="close" />
+          </button>
+        </header>
+        <dl className="kv">
+          {report.facts.map((f) => (
+            <div key={f.label} style={{ display: 'contents' }}>
+              <dt>{f.label}</dt>
+              <dd>{f.value}</dd>
+            </div>
+          ))}
+        </dl>
+        {report.recommendations.length > 0 && (
+          <>
+            <h4 style={{ margin: '18px 0 0', fontSize: 11, letterSpacing: '0.12em', textTransform: 'uppercase', color: 'var(--text-3)' }}>What would help</h4>
+            <ul className="recs">
+              {report.recommendations.map((r) => (
+                <li key={r.id}>
+                  <b>{r.title}</b>
+                  <span>{r.detail}</span>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+        <div className="report-cta">
+          <p>Want to get more out of your BIM models?</p>
+          <a
+            className="btn primary"
+            href={spatialSenseUrl('health_report')}
+            target="_blank"
+            rel="noopener"
+            onClick={() => track('upgrade_cta_clicked', { cta_id: 'explore_processing', placement: 'health_report' })}
+            data-testid="report-cta"
+          >
+            Explore SpatialSense <Icon name="arrowRight" />
+          </a>
+        </div>
+        <p style={{ color: 'var(--text-3)', fontSize: 11.5, margin: '12px 0 0' }}>Measured on this device and this file. Nothing here was sent anywhere.</p>
       </div>
-      <p style={{ color: 'var(--text-3)', fontSize: 11.5, margin: '12px 0 0' }}>Measured on this device and this file. Nothing here was sent anywhere.</p>
     </aside>
   );
 }
@@ -127,8 +129,16 @@ export const PRO_TOOLS: { id: ProTool; icon: IconName; label: string; title: str
   { id: 'select', icon: 'focus', label: 'Select', title: 'Select', body: 'Pick an object, X-ray the rest and find it in the model tree in SpatialSense.' },
 ];
 
+/** Gate button: Share mirrors the Splat Viewer's gate (SpatialSense home); the BIM tools go to the free trial. */
+export function gateCta(tool: ProTool): { label: string; href: string } {
+  return tool === 'share'
+    ? { label: 'Try it in SpatialSense', href: spatialSenseUrl('pro_tool', undefined, { tool }) }
+    : { label: 'Sign up for free today', href: spatialSenseUrl('pro_tool', SPATIALSENSE_FREE_TRIAL, { tool }) };
+}
+
 export function ProToolGate({ tool, onClose }: { tool: ProTool; onClose: () => void }) {
   const t = PRO_TOOLS.find((p) => p.id === tool)!;
+  const cta = gateCta(tool);
   return (
     <div className="pro-gate glass" role="dialog" aria-label={t.title} data-testid="pro-gate">
       <b>{t.title}</b>
@@ -136,12 +146,12 @@ export function ProToolGate({ tool, onClose }: { tool: ProTool; onClose: () => v
       <div className="row">
         <a
           className="btn primary sm"
-          href={spatialSenseUrl('pro_tool', SPATIALSENSE_FREE_TRIAL, { tool })}
+          href={cta.href}
           target="_blank"
           rel="noopener"
           onClick={() => track('upgrade_cta_clicked', { cta_id: `pro_${tool}`, placement: 'pro_tool', tool })}
         >
-          Sign up for free today <Icon name="arrowRight" />
+          {cta.label} <Icon name="arrowRight" />
         </a>
         <button className="btn sm" onClick={onClose}>
           Not now

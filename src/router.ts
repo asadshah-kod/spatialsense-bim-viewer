@@ -9,6 +9,8 @@ export type Route =
   | { name: 'view' }
   | { name: 'walkthrough' }
   | { name: 'credits' }
+  | { name: 'blog' }
+  | { name: 'post'; slug: string }
   | { name: 'not-found'; path: string };
 
 export function parseRoute(pathname: string): Route {
@@ -20,6 +22,9 @@ export function parseRoute(pathname: string): Route {
   if (p === '/view') return { name: 'view' };
   if (p === '/get-a-walkthrough') return { name: 'walkthrough' };
   if (p === '/credits') return { name: 'credits' };
+  if (p === '/blog') return { name: 'blog' };
+  const post = /^\/blog\/([a-z0-9-]+)$/.exec(p);
+  if (post) return { name: 'post', slug: post[1]! };
   return { name: 'not-found', path: p };
 }
 
@@ -37,6 +42,10 @@ export function routePath(r: Route): string {
       return '/get-a-walkthrough';
     case 'credits':
       return '/credits';
+    case 'blog':
+      return '/blog';
+    case 'post':
+      return `/blog/${r.slug}`;
     default:
       return r.path;
   }
@@ -90,6 +99,9 @@ export interface PageMeta {
   title: string;
   description: string;
   image?: string;
+  type?: 'website' | 'article';
+  publishedTime?: string;
+  modifiedTime?: string;
 }
 
 /** Per-route document metadata (title, description, canonical, Open Graph, Twitter, JSON-LD). */
@@ -110,7 +122,15 @@ export function applyMeta(meta: PageMeta, path: string, origin: string, jsonLd: 
   set('meta[property="og:title"]', 'property', 'og:title', meta.title);
   set('meta[property="og:description"]', 'property', 'og:description', meta.description);
   set('meta[property="og:url"]', 'property', 'og:url', url);
-  set('meta[property="og:type"]', 'property', 'og:type', 'website');
+  set('meta[property="og:type"]', 'property', 'og:type', meta.type ?? 'website');
+  // article times only on articles: remove them when leaving one
+  for (const [prop, value] of [
+    ['article:published_time', meta.publishedTime],
+    ['article:modified_time', meta.modifiedTime],
+  ] as const) {
+    if (value) set(`meta[property="${prop}"]`, 'property', prop, value);
+    else document.head.querySelector(`meta[property="${prop}"]`)?.remove();
+  }
   set('meta[property="og:site_name"]', 'property', 'og:site_name', 'SpatialSense BIM Viewer');
   if (meta.image) {
     set('meta[property="og:image"]', 'property', 'og:image', origin + meta.image);

@@ -1,10 +1,12 @@
 import { Component, type ErrorInfo, type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 
 import { Icon } from './components/common/Icon';
+import { BlogIndex, BlogPost } from './components/site/Blog';
 import { Credits, Explore, Walkthrough } from './components/site/Explore';
 import { Home } from './components/site/Home';
 import { SiteNav } from './components/site/SiteChrome';
 import { Viewer } from './components/viewer/Viewer';
+import { postBySlug } from './content/blog';
 import { sampleById } from './content/samples';
 import { jsonLdFor, pageSeo, siteOrigin } from './content/seo';
 import { ACCEPT_ATTRIBUTE, checkSize, formatForName, MAX_IFC_MB, UnsupportedFormatError } from './engine/loaders/formats';
@@ -61,6 +63,7 @@ export function App() {
   const onThumbnail = useCallback((key: string, dataUrl: string) => update(key, { thumbnail: dataUrl }), [update]);
   const onSceneFacts = useCallback((key: string, elementCount: number | null) => update(key, { elementCount }), [update]);
 
+  const post = route.name === 'post' ? postBySlug(route.slug) : undefined;
   let page: ReactNode;
   if (route.name === 'sample') {
     const sample = sampleById(route.id);
@@ -106,6 +109,8 @@ export function App() {
         {route.name === 'explore' && <Explore library={library.entries} onOpenLocal={openLocal} onOpenFile={openPicker} />}
         {route.name === 'walkthrough' && <Walkthrough />}
         {route.name === 'credits' && <Credits />}
+        {route.name === 'blog' && <BlogIndex />}
+        {route.name === 'post' && (post ? <BlogPost key={post.slug} post={post} /> : <NotFound what="We couldn't find that article." />)}
         {route.name === 'not-found' && <NotFound what="We couldn't find that page." />}
       </SitePage>
     );

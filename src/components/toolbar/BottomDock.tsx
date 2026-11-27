@@ -51,103 +51,107 @@ export function BottomDock({ engine, quality, background, inspectorOpen, onQuali
     <>
       {menu === 'pro' && (
         <div className="more-pop glass" role="menu" aria-label="SpatialSense tools">
-          <h4>In SpatialSense</h4>
-          <div className="grid2">
-            {PRO_TOOLS.map((t) => (
-              <button
-                key={t.id}
-                className="item"
-                role="menuitem"
-                aria-pressed={proTool === t.id}
-                onClick={() => {
-                  setMenu(null);
-                  onProTool(t.id);
-                }}
-                data-testid={`pro-${t.id}`}
-              >
-                <Icon name={t.icon} /> {t.label}
-              </button>
-            ))}
+          <div className="scroll-body">
+            <h4>In SpatialSense</h4>
+            <div className="grid2">
+              {PRO_TOOLS.map((t) => (
+                <button
+                  key={t.id}
+                  className="item"
+                  role="menuitem"
+                  aria-pressed={proTool === t.id}
+                  onClick={() => {
+                    setMenu(null);
+                    onProTool(t.id);
+                  }}
+                  data-testid={`pro-${t.id}`}
+                >
+                  <Icon name={t.icon} /> {t.label}
+                </button>
+              ))}
+            </div>
           </div>
         </div>
       )}
       {menu === 'more' && (
         <div className="more-pop glass" role="menu" aria-label="View options">
-          <h4>Measure</h4>
-          <button
-            className="item"
-            role="menuitemcheckbox"
-            aria-checked={measuring}
-            disabled={!interactive}
-            onClick={() => {
-              setMenu(null);
-              onMeasure();
-            }}
-            style={{ width: '100%' }}
-            data-testid="measure-distance"
-          >
-            <Icon name="ruler" /> {measuring ? 'Stop measuring' : 'Distance'} <kbd style={{ marginLeft: 'auto' }}>M</kbd>
-          </button>
-          {measurementCount > 0 && (
+          <div className="scroll-body">
+            <h4>Measure</h4>
+            <button
+              className="item"
+              role="menuitemcheckbox"
+              aria-checked={measuring}
+              disabled={!interactive}
+              onClick={() => {
+                setMenu(null);
+                onMeasure();
+              }}
+              style={{ width: '100%' }}
+              data-testid="measure-distance"
+            >
+              <Icon name="ruler" /> {measuring ? 'Stop measuring' : 'Distance'} <kbd style={{ marginLeft: 'auto' }}>M</kbd>
+            </button>
+            {measurementCount > 0 && (
+              <button
+                className="item"
+                role="menuitem"
+                onClick={() => {
+                  setMenu(null);
+                  onClearMeasurements();
+                }}
+                style={{ width: '100%' }}
+                data-testid="measure-clear"
+              >
+                <Icon name="close" /> Clear {measurementCount === 1 ? 'measurement' : `all ${measurementCount} measurements`}
+              </button>
+            )}
+            <div className="sep" />
+            <h4>Background</h4>
+            <div className="swatches" role="radiogroup" aria-label="Background">
+              {(Object.keys(BACKGROUNDS) as BackgroundId[]).map((id) => (
+                <button
+                  key={id}
+                  className="swatch"
+                  role="radio"
+                  aria-checked={background === id}
+                  aria-pressed={background === id}
+                  aria-label={`${BACKGROUNDS[id].label} background`}
+                  data-tip={`${BACKGROUNDS[id].label}  B`}
+                  data-tip-pos="top"
+                  style={{ background: BACKGROUNDS[id].css }}
+                  onClick={() => onBackground(id)}
+                />
+              ))}
+            </div>
+            <div className="sep" />
             <button
               className="item"
               role="menuitem"
+              disabled={!interactive}
               onClick={() => {
                 setMenu(null);
-                onClearMeasurements();
+                onReset();
               }}
               style={{ width: '100%' }}
-              data-testid="measure-clear"
             >
-              <Icon name="close" /> Clear {measurementCount === 1 ? 'measurement' : `all ${measurementCount} measurements`}
+              <Icon name="home" /> Reset camera <kbd style={{ marginLeft: 'auto' }}>R</kbd>
             </button>
-          )}
-          <div className="sep" />
-          <h4>Background</h4>
-          <div className="swatches" role="radiogroup" aria-label="Background">
-            {(Object.keys(BACKGROUNDS) as BackgroundId[]).map((id) => (
-              <button
-                key={id}
-                className="swatch"
-                role="radio"
-                aria-checked={background === id}
-                aria-pressed={background === id}
-                aria-label={`${BACKGROUNDS[id].label} background`}
-                data-tip={`${BACKGROUNDS[id].label}  B`}
-                data-tip-pos="top"
-                style={{ background: BACKGROUNDS[id].css }}
-                onClick={() => onBackground(id)}
-              />
-            ))}
+            <button className="item" role="menuitemcheckbox" aria-checked={watermark} onClick={onToggleWatermark} style={{ width: '100%' }}>
+              <Icon name="camera" /> {watermark ? 'Saved images: with SpatialSense mark' : 'Saved images: no mark'}
+            </button>
+            <button
+              className="item"
+              role="menuitem"
+              aria-pressed={inspectorOpen}
+              onClick={() => {
+                setMenu(null);
+                onToggleInspector();
+              }}
+              style={{ width: '100%' }}
+            >
+              <Icon name="cube" /> Model info
+            </button>
           </div>
-          <div className="sep" />
-          <button
-            className="item"
-            role="menuitem"
-            disabled={!interactive}
-            onClick={() => {
-              setMenu(null);
-              onReset();
-            }}
-            style={{ width: '100%' }}
-          >
-            <Icon name="home" /> Reset camera <kbd style={{ marginLeft: 'auto' }}>R</kbd>
-          </button>
-          <button className="item" role="menuitemcheckbox" aria-checked={watermark} onClick={onToggleWatermark} style={{ width: '100%' }}>
-            <Icon name="camera" /> {watermark ? 'Saved images: with SpatialSense mark' : 'Saved images: no mark'}
-          </button>
-          <button
-            className="item"
-            role="menuitem"
-            aria-pressed={inspectorOpen}
-            onClick={() => {
-              setMenu(null);
-              onToggleInspector();
-            }}
-            style={{ width: '100%' }}
-          >
-            <Icon name="cube" /> Model info
-          </button>
         </div>
       )}
       <div className="dock glass" role="toolbar" aria-label="View controls">

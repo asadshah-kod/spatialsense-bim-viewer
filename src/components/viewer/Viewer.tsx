@@ -284,6 +284,10 @@ export function Viewer({ source, sourceKey, preview, dragging, onBack, onPickFil
             setReportOpen((v) => !v);
             setInspectorOpen(false);
           }}
+          onShare={() => {
+            setProTool((t) => (t === 'share' ? null : 'share'));
+            setReportOpen(false);
+          }}
         />
 
         <BottomDock

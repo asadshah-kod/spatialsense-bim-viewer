@@ -6,7 +6,7 @@
 export const SPATIALSENSE_SITE = 'https://www.spatialsense.app/';
 export const SPATIALSENSE_FREE_TRIAL = 'https://www.spatialsense.app/free-trial';
 
-export type CtaPlacement = 'nav' | 'hero' | 'workflow' | 'health_report' | 'sample_prompt' | 'pro_tool' | 'lead_form' | 'footer' | 'export';
+export type CtaPlacement = 'nav' | 'hero' | 'workflow' | 'health_report' | 'sample_prompt' | 'pro_tool' | 'lead_form' | 'footer' | 'export' | 'blog';
 
 export function spatialSenseUrl(placement: CtaPlacement, base = SPATIALSENSE_SITE, extra: Record<string, string> = {}): string {
   const url = new URL(base);

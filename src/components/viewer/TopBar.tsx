@@ -41,6 +41,7 @@ interface Props {
   reportOpen: boolean;
   reportAvailable: boolean;
   onToggleReport: () => void;
+  onShare: () => void;
 }
 
 /**
@@ -77,6 +78,9 @@ export function TopBar(p: Props) {
         </div>
       </div>
       <div className="tb-right">
+        <button className="tb-share" onClick={p.onShare} data-testid="topbar-share">
+          <Icon name="share" /> Share
+        </button>
         <button className="icon-btn" aria-pressed={p.reportOpen} disabled={!p.reportAvailable} onClick={p.onToggleReport} data-tip="Scene report" data-tip-pos="bottom" aria-label="Scene report" data-testid="report-button">
           <Icon name="report" />
         </button>

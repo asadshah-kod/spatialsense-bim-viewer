@@ -21,7 +21,7 @@ npm run dev          # → http://127.0.0.1:5200
 | `npm run dev` | Vite dev server with hot reload, port 5200 |
 | `npm run build` | Typecheck + production build into `dist/` + prerendered HTML for every route, `sitemap.xml`, `robots.txt` |
 | `npm run preview` | Serve the production build |
-| `npm test` | Unit tests (Vitest): IFC sniffing, size cap, damping, framing, clip planes, quality mapping, analytics, SEO, gates |
+| `npm test` | Unit tests (Vitest): IFC sniffing, size cap, damping, framing, clip planes, quality mapping, analytics, SEO, gates, blog |
 | `npm run e2e` | Real-browser viewer test against real IFC files (see [Testing](#testing)) |
 | `npm run e2e:growth` | Real-browser test of the site and growth experience |
 | `npm run samples` | Convert the gallery IFCs to `.frag` (see [Samples](#samples)) |
@@ -41,11 +41,14 @@ The site origin used in canonical URLs, Open Graph tags, JSON-LD and the sitemap
 | `/view` | Local file viewer (files never leave the device); without a file it offers to open one |
 | `/get-a-walkthrough` | Offer-led lead form |
 | `/credits` | Author, licence, source and IFC schema for every model |
+| `/blog`, `/blog/:slug` | Blog: three guides (what an IFC file is, BIM file formats, BIM on site), as on the Splat Viewer |
 
 **Growth features:**
 - **Scene report:** measured facts only (file size, IFC schema, elements, storeys, IFC classes, conversion time, first frame, fps while moving at a resolution on this GPU), plus advice leading to SpatialSense: server-side conversion and streaming for large IFCs, IFC over site captures, issues and progress.
 - **Sample → product prompt** after about 20 s of exploring; one panel at a time.
+- **Share pill** in the viewer's top bar, as on the Splat Viewer: it opens the Share gate ("Try it in SpatialSense").
 - **SpatialSense tool gates:** Share, then the BIM tools SpatialSense's own Fragments viewer has (see [Tools](#tools)).
+- **Blog:** posts are Markdown files in `src/content/blog/` with a small frontmatter block (title, description, date, author, tags, image, sample, cta), rendered with `marked`; each is prerendered with `BlogPosting` JSON-LD and listed in the sitemap.
 - **PNG export** with an optional SpatialSense mark.
 - **Lead hand-off** to `spatialsense.app/free-trial` with answers prefilled. Nothing is stored or sent from this app.
 
@@ -122,7 +125,7 @@ Distance is the one BIM tool that works here, as in the SpatialSense unified vie
 Unit tests run in Node:
 
 ```sh
-npm test    # 49 tests
+npm test    # 55 tests
 ```
 
 The e2e scripts drive the real app in Chrome and write screenshots plus JSON reports:
@@ -137,11 +140,11 @@ Playwright is **not** a dependency of this app. The scripts use `PLAYWRIGHT_MODU
 
 `e2e.mjs` checks: landing; unsupported `.rvt`/`.las`/`.glb`/`.splat`/`.dwg` messages; a renamed non-IFC rejected before conversion; local IFC conversion with real progress and phases in order; framing and fitted clip planes; render on demand (0 frames idle, before and after moving); orbit/zoom smoothness and long tasks; double-click focus; quality change without reload; inspector; fullscreen; distance measurement with a metre label; every locked tool opening its gate; a second (IFC4.3) model; GPU geometry/texture counts across repeated open/close; canvas removal on leaving; no uncaught page errors.
 
-`e2e-growth.mjs` checks: live hero model, drag to turn, no scroll trap, hero pausing off-screen, compare slider, lead validation and hand-off, gallery filters, credits, a deep-linked sample with per-page SEO meta and JSON-LD, the scene report and its advice, a gate, PNG export, the use-case prompt, analytics privacy, `/view` without a file, mobile.
+`e2e-growth.mjs` checks: live hero model, drag to turn, no scroll trap, hero pausing off-screen, compare slider, lead validation and hand-off, gallery filters, credits, a deep-linked sample with per-page SEO meta and JSON-LD, the scene report and its advice, the Share pill and the tools menu gates, PNG export, the use-case prompt, the blog index and a post (metadata, in-article links), analytics privacy, `/view` without a file, mobile.
 
 ### Results on 2026-11-26
 
-Intel UHD Graphics (Comet Lake GT2, Mesa driver, ANGLE on Vulkan), Chrome 156.0.8078.47 on Linux, 1440×900 @2×; from [docs/e2e-report.json](docs/e2e-report.json) and [docs/e2e-growth-report.json](docs/e2e-growth-report.json). **Viewer: 32/32 checks passed. Site: 29/29 checks passed.**
+Intel UHD Graphics (Comet Lake GT2, Mesa driver, ANGLE on Vulkan), Chrome 156.0.8078.47 on Linux, 1440×900 @2×; from [docs/e2e-report.json](docs/e2e-report.json) and [docs/e2e-growth-report.json](docs/e2e-growth-report.json). **Viewer: 32/32 checks passed. Site: 29/29 checks passed** (re-run on 2026-11-27 after the Share pill and blog were added: 37/37).
 
 | Model | Conversion (this browser) | First frame | Orbit/zoom (Quality, 2880×1800) | Notes |
 |---|---|---|---|---|

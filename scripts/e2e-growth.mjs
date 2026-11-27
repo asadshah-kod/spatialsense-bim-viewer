@@ -177,6 +177,24 @@ check('scene report: CTA tagged health_report', /utm_source=bim_viewer/.test(rep
 await page.screenshot({ path: path.join(SHOTS, '17-viewer-scene-report.png') });
 await page.click('[data-testid=report-button]');
 
+// the Share pill in the top bar opens the same Share gate (as on the Splat Viewer)
+const pill = page.locator('[data-testid=topbar-share]');
+const pillFirst = await page.evaluate(() => document.querySelector('.tb-right')?.firstElementChild?.getAttribute('data-testid'));
+await pill.click();
+await page.waitForTimeout(400);
+const pillGate = await page.locator('[data-testid=pro-gate]').innerText().catch(() => '');
+const pillHref = await page.locator('[data-testid=pro-gate] a').getAttribute('href').catch(() => '');
+const ph = pillHref ? new URL(pillHref) : null;
+check(
+  'share pill: first in the top bar, opens the Share gate with the Splat Viewer CTA',
+  pillFirst === 'topbar-share' && /^Share this model with your team/.test(pillGate) && /Try it in SpatialSense/.test(pillGate) && ph?.origin + ph?.pathname === 'https://www.spatialsense.app/' && ph?.searchParams.get('tool') === 'share',
+  `${pillGate.split('\n')[0]} → ${pillHref}`,
+);
+await page.screenshot({ path: path.join(SHOTS, '27-viewer-share-pill.png') });
+await pill.click();
+await page.waitForTimeout(300);
+check('share pill: a second click closes the gate', (await page.locator('[data-testid=pro-gate]').count()) === 0);
+
 await page.click('[data-testid=pro-menu]');
 await page.waitForTimeout(400);
 const menuItems = await page.locator('.more-pop[aria-label="SpatialSense tools"] [role=menuitem]').allInnerTexts();
@@ -189,8 +207,8 @@ const shareText = await shareGate.innerText().catch(() => '');
 const shareHref = await shareGate.locator('a').getAttribute('href').catch(() => '');
 const su = shareHref ? new URL(shareHref) : null;
 check(
-  'share gate: base copy, free-trial CTA tagged with the tool',
-  /^Share this model with your team/.test(shareText) && /send a link stakeholders can open on any device, with access control and comments/.test(shareText) && su?.pathname === '/free-trial' && su.searchParams.get('tool') === 'share' && su.searchParams.get('utm_medium') === 'pro_tool',
+  'share gate: base copy, Splat Viewer CTA tagged with the tool',
+  /^Share this model with your team/.test(shareText) && /send a link stakeholders can open on any device, with access control and comments/.test(shareText) && /Try it in SpatialSense/.test(shareText) && su?.pathname === '/' && su.searchParams.get('tool') === 'share' && su.searchParams.get('utm_medium') === 'pro_tool',
   shareText.split('\n').slice(0, 2).join(' / '),
 );
 await page.screenshot({ path: path.join(SHOTS, '18b-viewer-share-gate.png') });
@@ -235,6 +253,45 @@ await page.waitForTimeout(2200);
 const credit = await page.locator('[data-testid=scene-credit]').innerText().catch(() => '');
 check('gallery model: Tall Building opens in 3D with its author + licence credited', tall === 'ready' && /André Wisén/.test(credit) && /MIT/.test(credit), credit);
 await page.screenshot({ path: path.join(SHOTS, '24-viewer-sample.png') });
+
+// ── Blog ──
+await page.goto(`${BASE}/`);
+await page.locator('.site-nav').getByRole('link', { name: 'Blog' }).click();
+await page.waitForTimeout(900);
+const blogCards = await page.locator('[data-testid^=post-card-]').evaluateAll((els) => els.map((e) => e.getAttribute('data-testid').replace('post-card-', '') + (e.classList.contains('feature') ? '*' : '')));
+const blogCurrent = await page.locator('.site-nav [aria-current=page]').innerText().catch(() => '');
+const footerBlog = await page.locator('.site-footer nav a').allInnerTexts();
+m = await meta();
+check(
+  'blog: nav and footer link to it; index lists every post, newest featured',
+  page.url().endsWith('/blog') && blogCurrent === 'Blog' && footerBlog.join('|').startsWith('Gallery|Blog|') && blogCards.length === 3 && blogCards[0].endsWith('*') && m.ld.includes('Blog'),
+  `${blogCards.join(', ')} · ${m.title}`,
+);
+await page.screenshot({ path: path.join(SHOTS, '28-blog.png') });
+await page.locator('[data-testid=post-card-what-is-an-ifc-file]').click();
+await page.waitForTimeout(900);
+const post = await page.evaluate(() => ({
+  h1: document.querySelector('.post h1')?.textContent,
+  meta: document.querySelector('.post-meta')?.textContent,
+  h2s: document.querySelectorAll('.prose h2').length,
+  table: !!document.querySelector('.prose table'),
+  hero: document.querySelector('.post-hero')?.getAttribute('src'),
+  tryBtn: document.querySelector('.post-try button')?.textContent,
+  cta: document.querySelector('.post-cta h2')?.textContent,
+  related: document.querySelectorAll('.post-related .post-card').length,
+}));
+m = await meta();
+const ogType = await page.evaluate(() => document.querySelector('meta[property="og:type"]')?.content);
+check(
+  'blog post: article, hero render, sample button, CTA and related posts; article metadata',
+  /^What is an IFC file/.test(post.h1) && /min read · SpatialSense team/.test(post.meta) && post.h2s >= 4 && post.table && post.hero === '/posters/tall-building.jpg' && /Open the tall building in 3D/.test(post.tryBtn) && post.related === 2 && ogType === 'article' && m.ld.includes('BlogPosting'),
+  `${post.h1} · ${post.meta} · ${post.h2s} sections · ${m.title}`,
+);
+await page.screenshot({ path: path.join(SHOTS, '29-blog-post.png') });
+// an in-article link navigates inside the app
+await page.locator('.prose a[href="/view"]').first().click();
+await page.waitForTimeout(600);
+check('blog post: in-article links navigate within the site', page.url().endsWith('/view') && (await page.getByRole('heading', { name: /Open an IFC model/ }).isVisible()));
 
 // ── /view without a file offers to open one ──
 await page.goto(`${BASE}/view`);

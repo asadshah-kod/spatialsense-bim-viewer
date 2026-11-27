@@ -1,5 +1,6 @@
 import { MAX_IFC_MB } from '../engine/loaders/formats';
 import type { Route } from '../router';
+import { POSTS, postBySlug } from './blog';
 import { CATEGORY_LABEL, type Sample, sampleById, visibleSamples } from './samples';
 
 /**
@@ -28,6 +29,10 @@ export interface PageSeo {
   h1: string;
   lead: string;
   breadcrumbs: { name: string; path: string }[];
+  /** Open Graph type: articles for blog posts, else website. */
+  type?: 'website' | 'article';
+  publishedTime?: string;
+  modifiedTime?: string;
 }
 
 const HOME_CRUMB = { name: 'Home', path: '/' };
@@ -87,6 +92,30 @@ export function pageSeo(route: Route): PageSeo {
         lead: "Pick what you'd like to see. We'll take you to SpatialSense to finish. It takes a minute, and there's no commitment.",
         breadcrumbs: [HOME_CRUMB, { name: 'Get a walkthrough', path: '/get-a-walkthrough' }],
       };
+    case 'blog':
+      return {
+        title: 'Blog: IFC files, BIM formats and BIM on site | SpatialSense',
+        description: 'Guides on IFC files, BIM file formats, and putting building models to work on construction and property projects.',
+        image: POSTS[0]?.image ?? '/posters/tall-building.jpg',
+        h1: 'BIM, explained.',
+        lead: 'Guides on IFC files, BIM formats, and putting models to work on real projects.',
+        breadcrumbs: [HOME_CRUMB, { name: 'Blog', path: '/blog' }],
+      };
+    case 'post': {
+      const p = postBySlug(route.slug);
+      if (!p) return notFound();
+      return {
+        title: `${p.title} | SpatialSense`,
+        description: p.description,
+        image: p.image ?? '/posters/tall-building.jpg',
+        h1: p.title,
+        lead: p.description,
+        breadcrumbs: [HOME_CRUMB, { name: 'Blog', path: '/blog' }, { name: p.title, path: `/blog/${p.slug}` }],
+        type: 'article',
+        publishedTime: p.date,
+        modifiedTime: p.updated ?? p.date,
+      };
+    }
     case 'credits':
       return {
         title: 'Model credits and licences | SpatialSense BIM Viewer',
@@ -114,7 +143,14 @@ function notFound(): PageSeo {
 
 type JsonLd = Record<string, unknown>;
 
-const PUBLISHER = { '@type': 'Organization', name: 'Kodifly', url: 'https://kodifly.com' };
+/** As on the SpatialSense Splat Viewer: SpatialSense, with its logo, part of Kodifly. */
+const PUBLISHER = (origin: string) => ({
+  '@type': 'Organization',
+  name: 'SpatialSense',
+  url: 'https://www.spatialsense.app/',
+  logo: `${origin}/brand/spatialsense-logo.svg`,
+  parentOrganization: { '@type': 'Organization', name: 'Kodifly', url: 'https://kodifly.com' },
+});
 
 function softwareApplication(origin: string): JsonLd {
   return {
@@ -135,7 +171,7 @@ function softwareApplication(origin: string): JsonLd {
       'Distance measurement with snapping',
       'PNG export',
     ],
-    publisher: PUBLISHER,
+    publisher: PUBLISHER(origin),
   };
 }
 
@@ -160,7 +196,7 @@ function model3d(s: Sample, origin: string): JsonLd {
 export function jsonLdFor(route: Route, origin: string): JsonLd[] {
   const seo = pageSeo(route);
   const out: JsonLd[] = [
-    { '@context': 'https://schema.org', '@type': 'WebSite', name: SITE_NAME, url: `${origin}/`, publisher: PUBLISHER },
+    { '@context': 'https://schema.org', '@type': 'WebSite', name: SITE_NAME, url: `${origin}/`, publisher: PUBLISHER(origin) },
   ];
   if (seo.breadcrumbs.length > 1) {
     out.push({
@@ -178,6 +214,34 @@ export function jsonLdFor(route: Route, origin: string): JsonLd[] {
       url: origin + (route.name === 'explore' ? '/explore' : '/credits'),
       hasPart: visibleSamples().map((s) => model3d(s, origin)),
     });
+  }
+  if (route.name === 'blog') {
+    out.push({
+      '@context': 'https://schema.org',
+      '@type': 'Blog',
+      name: 'SpatialSense blog',
+      url: `${origin}/blog`,
+      blogPost: POSTS.map((p) => ({ '@type': 'BlogPosting', headline: p.title, url: `${origin}/blog/${p.slug}`, datePublished: p.date })),
+    });
+  }
+  if (route.name === 'post') {
+    const p = postBySlug(route.slug);
+    if (p) {
+      out.push({
+        '@context': 'https://schema.org',
+        '@type': 'BlogPosting',
+        headline: p.title,
+        description: p.description,
+        url: `${origin}/blog/${p.slug}`,
+        mainEntityOfPage: `${origin}/blog/${p.slug}`,
+        datePublished: p.date,
+        dateModified: p.updated ?? p.date,
+        author: { '@type': 'Organization', name: p.author },
+        publisher: PUBLISHER(origin),
+        keywords: p.tags.join(', '),
+        ...(p.image ? { image: `${origin}${p.image}` } : {}),
+      });
+    }
   }
   if (route.name === 'sample') {
     const s = sampleById(route.id);

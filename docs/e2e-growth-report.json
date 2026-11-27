@@ -1,5 +1,5 @@
 {
-  "when": "2026-11-26T15:02:03.477Z",
+  "when": "2026-11-27T06:43:26.936Z",
   "checks": [
     {
       "name": "home: hero heading visible",
@@ -9,7 +9,7 @@
     {
       "name": "home: live hero model renders",
       "ok": true,
-      "detail": "Building-Architecture.ifc · first frame 303 ms · 307 triangles"
+      "detail": "Building-Architecture.ifc · first frame 349 ms · 307 triangles"
     },
     {
       "name": "home: SEO meta + JSON-LD",
@@ -74,7 +74,7 @@
     {
       "name": "sample: pre-converted model opens fast, without converting in the browser",
       "ok": true,
-      "detail": "Advanced Project: 3.3 MB .frag (IFC 42 MB) · first frame 883 ms (wall 941 ms)"
+      "detail": "Advanced Project: 3.3 MB .frag (IFC 42 MB) · first frame 859 ms (wall 924 ms)"
     },
     {
       "name": "sample: per-model SEO meta, OG image and 3DModel JSON-LD",
@@ -97,12 +97,22 @@
       "detail": "https://www.spatialsense.app/?utm_source=bim_viewer&utm_medium=health_report&utm_campaign=free_viewer"
     },
     {
+      "name": "share pill: first in the top bar, opens the Share gate with the Splat Viewer CTA",
+      "ok": true,
+      "detail": "Share this model with your team → https://www.spatialsense.app/?utm_source=bim_viewer&utm_medium=pro_tool&utm_campaign=free_viewer&tool=share"
+    },
+    {
+      "name": "share pill: a second click closes the gate",
+      "ok": true,
+      "detail": ""
+    },
+    {
       "name": "tools menu: exactly Share, Model tree, 2D / 3D, Storeys, First person, Select",
       "ok": true,
       "detail": "Share · Model tree · 2D / 3D · Storeys · First person · Select"
     },
     {
-      "name": "share gate: base copy, free-trial CTA tagged with the tool",
+      "name": "share gate: base copy, Splat Viewer CTA tagged with the tool",
       "ok": true,
       "detail": "Share this model with your team / "
     },
@@ -130,6 +140,21 @@
       "name": "gallery model: Tall Building opens in 3D with its author + licence credited",
       "ok": true,
       "detail": "Tall Building · André Wisén · MIT"
+    },
+    {
+      "name": "blog: nav and footer link to it; index lists every post, newest featured",
+      "ok": true,
+      "detail": "what-is-an-ifc-file*, ifc-file-formats-explained, bim-for-construction · Blog: IFC files, BIM formats and BIM on site | SpatialSense"
+    },
+    {
+      "name": "blog post: article, hero render, sample button, CTA and related posts; article metadata",
+      "ok": true,
+      "detail": "What is an IFC file? A plain-English guide to the open BIM format · 27 November 2026 · 3 min read · SpatialSense team · 5 sections · What is an IFC file? A plain-English guide to the open BIM format | SpatialSense"
+    },
+    {
+      "name": "blog post: in-article links navigate within the site",
+      "ok": true,
+      "detail": ""
     },
     {
       "name": "/view without a file explains and offers to open one",

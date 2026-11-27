@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { populatedCategories, SAMPLES, sampleById, visibleSamples } from '../content/samples';
+import { POSTS } from '../content/blog';
 import { jsonLdFor, pageSeo } from '../content/seo';
 import { parseRoute, routePath } from '../router';
 import type { LoadState, SceneInfo } from '../types/scene';
@@ -66,7 +67,8 @@ describe('sample catalogue', () => {
 
 describe('router', () => {
   it('round-trips routes', () => {
-    for (const p of ['/', '/explore', '/explore/tall-building', '/view', '/get-a-walkthrough', '/credits']) expect(routePath(parseRoute(p))).toBe(p);
+    for (const p of ['/', '/explore', '/explore/tall-building', '/view', '/get-a-walkthrough', '/credits', '/blog', '/blog/what-is-an-ifc-file']) expect(routePath(parseRoute(p))).toBe(p);
+    expect(parseRoute('/blog/')).toEqual({ name: 'blog' });
     expect(parseRoute('/explore/')).toEqual({ name: 'explore' });
     expect(parseRoute('/nope').name).toBe('not-found');
   });
@@ -75,7 +77,7 @@ describe('router', () => {
 describe('search metadata', () => {
   const origin = 'https://bim.example.test';
   it('gives every route a distinct title and a description of sane length', () => {
-    const routes = ['/', '/explore', '/view', '/get-a-walkthrough', '/credits', ...SAMPLES.map((s) => `/explore/${s.id}`)].map(parseRoute);
+    const routes = ['/', '/explore', '/view', '/get-a-walkthrough', '/credits', ...SAMPLES.map((s) => `/explore/${s.id}`), '/blog', ...POSTS.map((p) => `/blog/${p.slug}`)].map(parseRoute);
     const titles = routes.map((r) => pageSeo(r).title);
     expect(new Set(titles).size).toBe(titles.length);
     for (const r of routes) {
@@ -93,6 +95,44 @@ describe('search metadata', () => {
     const ld = jsonLdFor(parseRoute(`/explore/${s.id}`), origin);
     expect(ld.map((x) => x['@type'])).toEqual(['WebSite', 'BreadcrumbList', '3DModel']);
     expect(ld[2]).toMatchObject({ license: s.credit.licenseUrl, creator: { name: s.credit.author }, url: `${origin}/explore/${s.id}` });
+  });
+
+  it('describes the blog and its posts like the Splat Viewer does', () => {
+    const types = (p: string) => jsonLdFor(parseRoute(p), origin).map((x) => x['@type']);
+    expect(types('/blog')).toEqual(['WebSite', 'BreadcrumbList', 'Blog']);
+    const post = POSTS[0]!;
+    const ld = jsonLdFor(parseRoute(`/blog/${post.slug}`), origin);
+    expect(ld.map((x) => x['@type'])).toEqual(['WebSite', 'BreadcrumbList', 'BlogPosting']);
+    expect(ld[2]).toMatchObject({ headline: post.title, datePublished: post.date, publisher: { name: 'SpatialSense', logo: `${origin}/brand/spatialsense-logo.svg` } });
+    expect(ld[1]!.itemListElement).toHaveLength(3);
+    expect(pageSeo(parseRoute(`/blog/${post.slug}`))).toMatchObject({ type: 'article', publishedTime: post.date });
+  });
+});
+
+describe('blog posts', () => {
+  it('parses every post with its frontmatter, newest first, the IFC guide featured', () => {
+    expect(POSTS.map((p) => p.slug)).toEqual(['what-is-an-ifc-file', 'ifc-file-formats-explained', 'bim-for-construction']);
+    for (const p of POSTS) {
+      expect(p.title.length).toBeGreaterThan(20);
+      expect(p.description.length).toBeGreaterThan(80);
+      expect(p.date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+      expect(p.image).toMatch(/^\/posters\/[a-z-]+\.jpg$/);
+      if (p.sample) expect(sampleById(p.sample)).toBeDefined();
+      expect(p.readingMinutes).toBe(Math.max(1, Math.round(p.markdown.split(/\s+/).length / 220)));
+      expect(p.html).toContain('<h2');
+    }
+  });
+
+  it('links only to pages that exist', () => {
+    const known = new Set(['/', '/explore', '/view', '/blog', '/credits', '/get-a-walkthrough', ...SAMPLES.map((s) => `/explore/${s.id}`), ...POSTS.map((p) => `/blog/${p.slug}`)]);
+    let checked = 0;
+    for (const p of POSTS) {
+      for (const [, href] of p.html.matchAll(/href="(\/[^"]*)"/g)) {
+        expect([...known], `${p.slug} → ${href}`).toContain(href);
+        checked++;
+      }
+    }
+    expect(checked).toBeGreaterThan(10);
   });
 });
 

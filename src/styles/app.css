@@ -455,7 +455,10 @@ kbd {
   font-family: var(--mono);
   font-size: 12px;
   color: var(--text-2);
-  min-width: 74px;
+  /* one line, one width for every state: sized for the longest, "Idle · 0 fps" (12 ch) + padding */
+  flex: none;
+  width: calc(12ch + 14px);
+  white-space: nowrap;
   text-align: right;
   padding: 0 10px 0 4px;
   font-variant-numeric: tabular-nums;
@@ -471,14 +474,17 @@ kbd {
   bottom: 84px;
   width: 320px;
   border-radius: var(--r-lg);
-  padding: 6px 0;
-  overflow-y: auto;
+  /* the rounded shell clips; its content scrolls in .scroll-body (see Panel scrollbars) */
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
   transform: translateX(calc(100% + 24px));
   opacity: 0;
   transition: transform var(--t) var(--ease), opacity var(--t) var(--ease);
   pointer-events: none;
 }
 .inspector.open { transform: none; opacity: 1; pointer-events: auto; }
+.inspector > .scroll-body { padding: 6px 0; }
 .inspector header { display: flex; align-items: center; justify-content: space-between; padding: 8px 10px 6px 18px; }
 .inspector header h3 { margin: 0; font-size: 14px; font-weight: 650; }
 .inspector section { padding: 10px 18px 12px; border-top: 1px solid var(--stroke); }
@@ -766,6 +772,10 @@ kbd {
 .tb-dot.error { background: var(--danger); }
 .tb-right { position: relative; display: flex; align-items: center; gap: 2px; padding: 4px; border-radius: 999px; background: rgba(18, 18, 21, 0.55); border: 1px solid rgba(255, 255, 255, 0.1); backdrop-filter: blur(20px) saturate(150%); -webkit-backdrop-filter: blur(20px) saturate(150%); }
 .tb-right .icon-btn { width: 34px; height: 34px; border-radius: 50%; }
+/* Share pill (copied from the SpatialSense Splat Viewer) */
+.tb-share { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 14px 0 12px; margin-right: 4px; border-radius: 999px; border: 0; background: #3064ff; color: #fff; font: inherit; font-size: 13.5px; font-weight: 600; cursor: pointer; transition: background .16s ease; }
+.tb-share:hover { background: #4b78ff; }
+.tb-share svg { width: 15px; height: 15px; }
 .top-menu { position: absolute; top: calc(100% + 8px); right: 0; width: 220px; padding: 6px; border-radius: 16px; background: rgba(14, 14, 17, 0.94); animation: rise 160ms var(--ease); }
 .top-menu .item { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px; border-radius: 10px; background: none; border: 0; color: var(--text); font: inherit; font-size: 13.5px; cursor: pointer; text-align: left; }
 .top-menu .item:hover, .top-menu .item[aria-pressed='true'] { background: rgba(255, 255, 255, 0.07); }
@@ -826,3 +836,58 @@ body.poster-mode .topbar2, body.poster-mode .refine-line { display: none !import
   .viewer-stage.focus-in .splat-canvas { animation: none; }
 }
 .veil2 .error-card .veil2-title { font-size: clamp(22px, 2.4vw, 30px); letter-spacing: -0.02em; }
+
+/* ───────────────────────── Panel scrollbars ─────────────────────────
+   Rounded panels (inspector, scene report, dock menus) clip with overflow: hidden and scroll an
+   inner .scroll-body, so no browser can draw a scrollbar across their rounded corners.
+   The scrollbar is thin and quiet, like an overlay scrollbar: no track, no buttons, a neutral
+   thumb that shows only while the pointer is over the panel. WebKit/Blink use the pseudo-
+   elements (Chrome ignores them once the standard properties are set, hence the @supports
+   split); Firefox uses scrollbar-width / scrollbar-color. */
+.scroll-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+}
+.scroll-body,
+.site-wrap div:has(> table.credits) {
+  --scroll-thumb: transparent;
+}
+.scroll-body:hover,
+.site-wrap div:has(> table.credits):hover {
+  --scroll-thumb: var(--stroke-strong);
+}
+@supports not selector(::-webkit-scrollbar) {
+  .scroll-body,
+  .site-wrap div:has(> table.credits) {
+    scrollbar-width: thin;
+    scrollbar-color: var(--scroll-thumb) transparent;
+  }
+}
+.scroll-body::-webkit-scrollbar,
+.site-wrap div:has(> table.credits)::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+  background: transparent;
+}
+.scroll-body::-webkit-scrollbar-button,
+.site-wrap div:has(> table.credits)::-webkit-scrollbar-button {
+  display: none;
+}
+.scroll-body::-webkit-scrollbar-track,
+.site-wrap div:has(> table.credits)::-webkit-scrollbar-track {
+  background: transparent;
+  /* keeps the thumb clear of the rounded corners */
+  margin: 18px;
+}
+.scroll-body::-webkit-scrollbar-thumb,
+.site-wrap div:has(> table.credits)::-webkit-scrollbar-thumb {
+  background: var(--scroll-thumb);
+  background-clip: padding-box;
+  border: 3px solid transparent;
+  border-radius: 999px;
+}
+.scroll-body::-webkit-scrollbar-corner,
+.site-wrap div:has(> table.credits)::-webkit-scrollbar-corner {
+  background: transparent;
+}
