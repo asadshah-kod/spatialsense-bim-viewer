@@ -57,7 +57,7 @@ Every preset field maps to a runtime control, so switching never reloads the mod
 | Field | Control | Performance / Balanced / Quality / Ultra |
 |---|---|---|
 | Pixel ratio | `renderer.setPixelRatio`, capped so the short side is ≤ 2160 px (≤ 1080 px on mobile) | 1 / 1.5 / 2 / 3 |
-| Edges | feature-edge overlay (`FragmentsEdges`), hidden while moving | off / on / on / on |
+| Edges | feature-edge overlay (`FragmentsEdges`), always shown, also while moving | off / on / on / on |
 | Small items | `model.graphicsQuality` from a 0–100 detail level (Fragments scales its cull thresholds by 2 − 1.5 × quality) | 0 / 25 / 60 / 100 |
 | Distant items | `model.setLodMode(ALL_GEOMETRY)` instead of the worker's simplified far geometry | simplified / simplified / full / full |
 | While moving | `graphicsQuality −1` (small items drop out), adaptive resolution down to 70% | yes / yes / yes / no |

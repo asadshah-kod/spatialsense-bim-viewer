@@ -57,8 +57,6 @@ export class FragmentsEdges {
   private readonly tiles = new Map<FRAGS.BIMMesh, TileEdges>();
   private readonly models = new Set<FRAGS.FragmentsModel>();
   private shown: boolean;
-  private moving = false;
-  private hideWhileMoving = false;
 
   constructor(
     private readonly fragments: FRAGS.FragmentsModels,
@@ -82,23 +80,9 @@ export class FragmentsEdges {
     this.syncVisibility();
   }
 
-  setHideWhileMoving(hide: boolean): void {
-    this.hideWhileMoving = hide;
-    this.syncVisibility();
-  }
-
-  /** Edges cost more GPU time than the shells they outline, so they can be hidden while the camera moves. */
-  setMoving(moving: boolean): boolean {
-    if (this.moving === moving) return false;
-    this.moving = moving;
-    this.syncVisibility();
-    return (this.shown || this.kinds.xray) && this.hideWhileMoving;
-  }
-
   private syncVisibility(): void {
-    const hiddenWhileMoving = this.hideWhileMoving && this.moving;
-    this.material.visible = this.shown && !hiddenWhileMoving;
-    this.xrayMaterial.visible = this.kinds.xray && !hiddenWhileMoving;
+    this.material.visible = this.shown;
+    this.xrayMaterial.visible = this.kinds.xray;
   }
 
   dispose(): void {

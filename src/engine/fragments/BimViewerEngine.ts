@@ -111,7 +111,7 @@ export class BimViewerEngine extends Emitter<EngineEvents> {
   private dirty = true;
   private keepAliveUntil = 0;
   private wasMoving = false;
-  /** Camera moved within MOTION_SETTLE_MS (drives reduced detail and edge hiding). */
+  /** Camera moved within MOTION_SETTLE_MS (drives reduced detail). */
   private inMotion = false;
   private lastMotionAt = 0;
   private hidden = false;
@@ -162,7 +162,6 @@ export class BimViewerEngine extends Emitter<EngineEvents> {
     this.fragments = new FragmentsModels(`${ENGINE_ASSETS}fragments-worker.mjs`);
     this.edges = new FragmentsEdges(this.fragments, { solid: true, xray: false });
     this.edges.setVisible(this.preset.edges);
-    this.edges.setHideWhileMoving(true);
 
     this.rig = new OrbitRig(this.camera, this.canvas);
     this.rig.onInput = () => this.requestRender();
@@ -710,7 +709,7 @@ export class BimViewerEngine extends Emitter<EngineEvents> {
   };
 
   /**
-   * Motion state with a short settle: while moving, small items drop out and edges hide; once
+   * Motion state with a short settle: while moving, small items drop out; once
    * the camera has been still for MOTION_SETTLE_MS, full detail comes back in one refresh.
    */
   private trackMotion(moving: boolean, now: number): void {
@@ -718,7 +717,6 @@ export class BimViewerEngine extends Emitter<EngineEvents> {
     if (moving && !this.wasMoving) this.thaw();
     if (inMotion === this.inMotion) return;
     this.inMotion = inMotion;
-    if (this.edges.setMoving(inMotion)) this.requestRender();
     if (!inMotion && this.adaptive.scale < 1) {
       // a still image is always rendered at full resolution
       this.adaptive.reset();

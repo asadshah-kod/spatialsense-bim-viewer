@@ -86,7 +86,7 @@ export function Inspector({ engine, open, info, load, onClose }: Props) {
             <dt>Resolution</dt>
             <dd>{s ? `${s.drawingBuffer.width}×${s.drawingBuffer.height} @ ${s.drawingBuffer.pixelRatio.toFixed(2)}×` : '—'}</dd>
             <dt>Edges</dt>
-            <dd>{preset ? (preset.edges ? 'On (hidden while moving)' : 'Off') : '—'}</dd>
+            <dd>{preset ? (preset.edges ? 'On' : 'Off') : '—'}</dd>
             <dt>Small items</dt>
             <dd>{preset ? `Detail ${preset.detailLevel}%${preset.reduceDetailWhileMoving ? ' · fewer while moving' : ''}` : '—'}</dd>
             <dt>Distant items</dt>
