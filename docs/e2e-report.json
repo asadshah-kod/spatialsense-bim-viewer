@@ -1,8 +1,8 @@
 {
-  "base": "http://127.0.0.1:5200/",
-  "when": "2026-11-26T13:35:32.134Z",
+  "base": "http://127.0.0.1:5210/",
+  "when": "2026-11-30T12:07:48.761Z",
   "files": {
-    "ifc": "AdvancedProject.ifc",
+    "ifc": "large-building.ifc",
     "ifc2": "infra-bridge-ifc4x3.ifc"
   },
   "checks": [
@@ -42,34 +42,79 @@
       "detail": "IFC · 35 B · STAYS ON YOUR DEVICE / "
     },
     {
+      "name": "damaged IFC (body cut mid-entity) fails within 3 s",
+      "ok": true,
+      "detail": "176 ms · IFC4 · 2.9 KB · STAYS ON YOUR DEVICE This IFC file couldn't be read The file looks damaged or incomplete. Try exporting "
+    },
+    {
+      "name": "damaged IFC error is plain: no library names or raw parser text",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "failure is reported to analytics as an allow-listed reason only",
+      "ok": true,
+      "detail": "{\"format\":\"ifc\",\"size_bucket\":\"<10MB\",\"source\":\"local\",\"sample_id\":null,\"reason_code\":\"ifc_truncated\"}"
+    },
+    {
+      "name": "failed files are not added to the session library",
+      "ok": true,
+      "detail": "library: []"
+    },
+    {
+      "name": "Cancel while converting returns to the /view page and terminates the conversion worker",
+      "ok": true,
+      "detail": "{\"reached\":\"converting\",\"ms\":2026,\"state\":{\"path\":\"/view\",\"viewer\":false,\"veil\":false},\"workersClosed\":true,\"workers\":1,\"newErrors\":[]}"
+    },
+    {
+      "name": "Cancel raises no page errors",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Esc while converting cancels the same way",
+      "ok": true,
+      "detail": "{\"reached\":\"converting\",\"ms\":510,\"state\":{\"path\":\"/view\",\"viewer\":false,\"veil\":false},\"workersClosed\":true,\"workers\":1,\"newErrors\":[]}"
+    },
+    {
+      "name": "Back while converting goes back a page and terminates the conversion worker",
+      "ok": true,
+      "detail": "{\"reached\":\"converting\",\"ms\":2075,\"state\":{\"path\":\"/\",\"viewer\":false,\"veil\":false},\"workersClosed\":true,\"workers\":1,\"newErrors\":[]}"
+    },
+    {
+      "name": "cancelled files are not added to the session library",
+      "ok": true,
+      "detail": "library: []"
+    },
+    {
       "name": "test IFC file available",
       "ok": true,
-      "detail": "/tmp/claude-1000/-home-kodifly-Documents-Kodifly-spatialsense-bim-viewer/6cc68b2c-6c01-41dd-b527-8b8ab62d62d8/scratchpad/big/AdvancedProject.ifc"
+      "detail": "/home/kodifly/Documents/Kodifly/spatialsense-bim-viewer/public/samples/ifc/large-building.ifc"
     },
     {
       "name": "local .ifc converts and loads to ready",
       "ok": true,
-      "detail": "AdvancedProject.ifc: 42.3 MB IFC2X3, 1775 elements, 10 storeys, 14 classes"
+      "detail": "large-building.ifc: 1.2 MB IFC2X3, 122 elements, 2 storeys, 8 classes"
     },
     {
       "name": "loading phases come from real signals, in order",
       "ok": true,
-      "detail": "reading → converting → loading-fragments → framing → first-light → ready"
+      "detail": "reading → converting → loading-fragments → first-light → ready"
     },
     {
       "name": "conversion progress is reported while converting",
       "ok": true,
-      "detail": "18 progress updates · conversion 6968 ms · first frame 7785 ms"
+      "detail": "5 progress updates · conversion 499 ms · first frame 884 ms"
     },
     {
       "name": "model is on screen (triangles drawn)",
       "ok": true,
-      "detail": "11,676 triangles"
+      "detail": "8,279 triangles"
     },
     {
       "name": "framing: clip planes fitted to the model",
       "ok": true,
-      "detail": "near 0.051 far 1020.3 distance 425.3"
+      "detail": "near 1.000 far 192.0 distance 95.8"
     },
     {
       "name": "render on demand: no frames while idle",
@@ -119,7 +164,7 @@
     {
       "name": "distance between two snapped points shows a metre label",
       "ok": true,
-      "detail": "label \"353.75 m\" · measured 353.7513 m between screen points (374,342) → (1066,612)"
+      "detail": "label \"39.85 m\" · measured 39.8478 m between screen points (547,342) → (1066,450)"
     },
     {
       "name": "Esc stops the distance tool; the measurement stays",
@@ -132,9 +177,9 @@
       "detail": ""
     },
     {
-      "name": "every locked tool opens the gate card with the free-trial CTA",
+      "name": "every locked tool opens the gate card with its SpatialSense CTA",
       "ok": true,
-      "detail": "explorer:Model tree (Explorer) · 2d3d:2D / 3D · projection:Perspective / Ortho · first-person:First-person · spaces:IFC Spaces · hide:Hide objects · select:Select objects · marquee:Marquee select · angle:Angle measurement · section:Section / Slice"
+      "detail": "share:Share this model with your team · explorer:Model tree · 2d3d:2D / 3D · storeys:Storeys · first-person:First person · select:Select"
     },
     {
       "name": "locked tools change nothing in the view",
@@ -149,7 +194,7 @@
     {
       "name": "second model (IFC4.3) loads to ready",
       "ok": true,
-      "detail": "IFC4X3_ADD2, 48 elements, conversion 463 ms, first frame 790 ms"
+      "detail": "IFC4X3_ADD2, 48 elements, conversion 484 ms, first frame 812 ms"
     },
     {
       "name": "no GPU leak across repeated open/close",
@@ -162,6 +207,11 @@
       "detail": "fragments worker fetched 6× this session"
     },
     {
+      "name": "files that opened are listed in the session library",
+      "ok": true,
+      "detail": "library: [infra-bridge-ifc4x3.ifc, large-building.ifc]"
+    },
+    {
       "name": "no uncaught page errors",
       "ok": true,
       "detail": ""
@@ -170,96 +220,95 @@
   "scenes": {
     "ifc": {
       "phase": "ready",
-      "wallMs": 7889,
+      "wallMs": 963,
       "info": {
-        "id": "mwxlhxkz-rd7d0",
-        "name": "AdvancedProject.ifc",
-        "sizeBytes": 44337371,
+        "id": "mx384q7g-kjvtm",
+        "name": "large-building.ifc",
+        "sizeBytes": 1292595,
         "format": "ifc",
         "formatLabel": "IFC",
         "sourceKind": "file",
         "schema": "IFC2X3",
-        "elementCount": 1775,
-        "storeys": 10,
-        "categories": 14,
-        "conversionMs": 6968.4000000059605,
+        "elementCount": 122,
+        "storeys": 2,
+        "categories": 8,
+        "conversionMs": 499.30000000074506,
         "prebuilt": false
       },
-      "conversionMs": 6968,
-      "firstLightMs": 7785,
-      "triangles": 11676,
+      "conversionMs": 499,
+      "firstLightMs": 884,
+      "triangles": 8279,
       "drawingBuffer": {
         "width": 2160,
         "height": 1350,
         "pixelRatio": 1.5
       },
       "clip": {
-        "near": 0.051015229283550415,
-        "far": 1020.3045856710082
+        "near": 1,
+        "far": 192.0253095616654
       },
       "pose": {
         "target": [
-          0.7779601274387176,
-          17.692299729783016,
-          35.813623056256986
+          17.74297,
+          3.220149998509884,
+          9.96555
         ],
-        "yaw": 0.21968630229575745,
+        "yaw": 0.21737233958449848,
         "pitch": 0.42,
-        "distance": 425.3431854849704
+        "distance": 95.8206452621557
       },
       "phases": [
         "reading",
         "converting",
         "loading-fragments",
-        "framing",
         "first-light",
         "ready"
       ],
-      "conversionSteps": 18,
+      "conversionSteps": 5,
       "error": null,
       "interaction": {
-        "framesRendered": 278,
-        "renderedFps": 60,
-        "intervalAvgMs": 16.67,
-        "intervalP95Ms": 16.8,
-        "longTasks": 0,
-        "longTaskMaxMs": 0,
-        "triangles": 365990,
-        "drawingBuffer": "2160×1350",
-        "cameraMoved": true
-      },
-      "performanceQuality": {
-        "framesRendered": 306,
-        "renderedFps": 58.4,
+        "framesRendered": 276,
+        "renderedFps": 59.9,
         "intervalAvgMs": 16.67,
         "intervalP95Ms": 16.7,
         "longTasks": 0,
         "longTaskMaxMs": 0,
-        "triangles": 647267,
+        "triangles": 25143,
+        "drawingBuffer": "2160×1350",
+        "cameraMoved": true
+      },
+      "performanceQuality": {
+        "framesRendered": 276,
+        "renderedFps": 59.9,
+        "intervalAvgMs": 16.67,
+        "intervalP95Ms": 16.8,
+        "longTasks": 0,
+        "longTaskMaxMs": 0,
+        "triangles": 28579,
         "drawingBuffer": "1440×900",
         "cameraMoved": true
       },
       "qualityQuality": {
-        "framesRendered": 302,
-        "renderedFps": 54.6,
-        "intervalAvgMs": 17.78,
+        "framesRendered": 276,
+        "renderedFps": 59.9,
+        "intervalAvgMs": 16.67,
         "intervalP95Ms": 16.8,
-        "longTasks": 2,
-        "longTaskMaxMs": 93,
-        "triangles": 1357306,
+        "longTasks": 0,
+        "longTaskMaxMs": 0,
+        "triangles": 32279,
         "drawingBuffer": "2880×1800",
         "cameraMoved": true
       },
       "measurement": {
-        "label": "353.75 m",
-        "metres": 353.75133892615366
+        "label": "39.85 m",
+        "metres": 39.84783240280087
       }
     },
     "ifc2": {
       "phase": "ready",
-      "wallMs": 882,
+      "wallMs": 898,
       "info": {
-        "id": "mwxlizyr-uc021",
+        "id": "mx385jxh-9mgog",
         "name": "infra-bridge-ifc4x3.ifc",
         "sizeBytes": 1739554,
         "format": "ifc",
@@ -269,11 +318,11 @@
         "elementCount": 48,
         "storeys": 0,
         "categories": 10,
-        "conversionMs": 463.40000000596046,
+        "conversionMs": 484.30000000074506,
         "prebuilt": false
       },
-      "conversionMs": 463,
-      "firstLightMs": 790,
+      "conversionMs": 484,
+      "firstLightMs": 812,
       "triangles": 13240,
       "drawingBuffer": {
         "width": 2160,
@@ -290,9 +339,9 @@
           -4.887308125038678,
           7.6426862004407194
         ],
-        "yaw": 0.2154866776461628,
+        "yaw": 0.21673557310111474,
         "pitch": 0.42,
-        "distance": 79.31891151180807
+        "distance": 79.21381700246984
       },
       "phases": [
         "reading",
@@ -304,10 +353,10 @@
       "conversionSteps": 4,
       "error": null,
       "interaction": {
-        "framesRendered": 279,
-        "renderedFps": 59.6,
+        "framesRendered": 276,
+        "renderedFps": 59.8,
         "intervalAvgMs": 16.67,
-        "intervalP95Ms": 16.7,
+        "intervalP95Ms": 16.8,
         "longTasks": 0,
         "longTaskMaxMs": 0,
         "triangles": 1798,

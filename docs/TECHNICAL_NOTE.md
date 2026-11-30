@@ -33,6 +33,26 @@ When nothing qualifies, the loop stops scheduling `requestAnimationFrame` entire
 - **Load tokens:** every await checks a token, so a superseded load (a second file dropped mid-load) drops its result, terminates its conversion worker and releases its model.
 - **In-flight worker calls:** model calls (`load`, facts, boxes, LoD, raycasts, snapping) are tracked; a model is released, and the Fragments worker disposed, only after they answer. Releasing earlier made the worker log "Model not found" (found by the e2e).
 - **Model ids are unique per page,** not per engine, so two viewers mounted in turn never share an id.
+- **Damaged files fail fast** (`loaders/stepCheck.ts`). Given a STEP body that ends mid-entity, or a string that never closes, web-ifc's `OpenModel` runs on for 10–11 s and then calls `abort()`; QA saw 6–36 s on "Converting · 0%". One pass over the bytes (strings, comments, `;` terminators, the `END-ISO-10303-21` marker) finds both before the converter starts: on the main thread up to 32 MB (≈40 ms at that size), and again in the worker for any size. Files cut at a line boundary, or with dangling references, are left to the converter, which reads them. A model that converts to nothing at all is reported as unreadable; one with entities but no shapes as "no 3D geometry".
+- **Errors in plain words.** The person sees a title and a hint ("This IFC file couldn't be read / The file looks damaged or incomplete…"), never a library name or a raw message. The cause travels as an allow-listed code (`ifc_truncated`, `parser_abort`, `empty_model`, `no_geometry`, `out_of_memory`, `network`, …) to the `file_load_failed` event's `reason_code`; the worker sends only that code.
+- **Cancel, Back, Esc.** While loading, the veil offers Cancel (also Esc: back to `/view` or the gallery) and Back (previous page; the gallery when the page was opened directly). Both close the scene first: the load token moves on, the conversion worker is terminated (its wasm with it), any partial model is released.
+- **Session library:** a file is listed only once it is on screen; a failed file is removed, a cancelled one never added.
+- **Warm-up** (`fragments/warmup.ts`). On `/`, `/explore` and `/view`, after the `load` event and in an idle callback, a converter worker is started (its 4 MB module, then `web-ifc.wasm` fetched and compiled) and the Fragments worker script fetched; the first conversion takes that worker. Skipped on Save-Data and 2G/3G; a spare nobody takes is terminated after 3 minutes; leaving a landing page cancels a warm-up that hasn't started. A gallery model needs no converter, so when one starts downloading (opened, or prefetched on hover) a warm-up still downloading is terminated: on a 4 Mbps link the two downloads shared the bandwidth and the sample opened 2 s later. Fragments creates its worker inside `load()` and accepts only a URL, so that worker can be pre-fetched but not pre-started.
+- **Gallery prefetch** (`loaders/prefetch.ts`): hovering, focusing or touching a gallery card starts its `.frag` download; the viewer takes the bytes and the progress so far. The Fragments worker script is fetched alongside the model, not after it.
+
+**Measured, warm-up and fail-fast (2026-11-30, this machine, fresh Chrome profile per run, 3 s on the page before acting, median of 3 runs; 2 for the unthrottled "before" rows).** Unthrottled the cold costs barely show, so QA's numbers were reproduced behind a proxy capping the link at 4 Mbps with 60 ms latency (production build): there the 7 KB file took 5.18 s and AdvancedProject from the gallery 7.80 s, against QA's 5.34 s and 8.10 s.
+
+| First frame | Before | After |
+|---|---|---|
+| 7 KB IFC, first of the session, 4 Mbps | 5.18 s | 2.52 s (0.68 s after 8 s on the page; 5.47 s when opened at once, as before) |
+| AdvancedProject from the gallery, 4 Mbps | 7.80 s | 7.28 s (6.75 s with 0.4 s hover before the click) |
+| AdvancedProject local IFC, 4 Mbps | 12.71 s | 10.04 s |
+| 7 KB IFC, preview build / dev server | 0.66 / 0.66 s | 0.44 / 0.44 s |
+| AdvancedProject gallery, preview / dev | 1.02 / 0.83 s | 0.92 / 0.85 s |
+| AdvancedProject local, preview / dev | 8.97 / 8.29 s | 8.49 / 8.52 s |
+| Damaged 3 KB IFC (body cut mid-entity) to the error card | 11.8 s | 0.15 s |
+
+The gallery sample is bound by its 3.3 MB `.frag`: 6.4 s of the 7.3 s at 4 Mbps is the download itself.
 
 **Measured (Intel UHD, Chrome 156):** AdvancedProject.ifc (44 MB, IFC2X3, 1,775 elements): reading → converting (7.0 s, with importer progress throughout) → loading-fragments → framing → first-light → ready, first frame at 7.8 s. The same model from its pre-converted 3.3 MB `.frag`: first frame 0.78 s.
 

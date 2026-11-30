@@ -87,7 +87,8 @@ Every outbound link is UTM-tagged (`utm_source=bim_viewer`, `utm_medium=<placeme
 ## Using it
 
 - **Open a model:** drop a `.ifc` anywhere, use **Open your file**, or pick a sample. Dropping a file onto the viewer replaces the current model.
-- **Library:** files opened this session (with a captured thumbnail) are listed under "Your files" in the gallery. Nothing is persisted.
+- **Leave a load:** **Cancel** (or Esc) stops loading and returns to where the file was opened; **Back** stops it and goes back a page. Either one stops the conversion at once.
+- **Library:** files that opened this session (with a captured thumbnail) are listed under "Your files" in the gallery. Files that failed or were cancelled are not. Nothing is persisted.
 - **Navigate:**
   - left-drag to orbit;
   - right-drag or Shift-drag to pan;
@@ -138,13 +139,13 @@ npm run e2e:growth
 
 Playwright is **not** a dependency of this app. The scripts use `PLAYWRIGHT_MODULE` if set, otherwise the Playwright install in the SpatialSense monorepo next to this repo. On Linux they launch Chrome with ANGLE on Vulkan, which reaches the real GPU in headless mode (ANGLE on GL falls back to SwiftShader).
 
-`e2e.mjs` checks: landing; unsupported `.rvt`/`.las`/`.glb`/`.splat`/`.dwg` messages; a renamed non-IFC rejected before conversion; local IFC conversion with real progress and phases in order; framing and fitted clip planes; render on demand (0 frames idle, before and after moving); orbit/zoom smoothness and long tasks; double-click focus; quality change without reload; inspector; fullscreen; distance measurement with a metre label; every locked tool opening its gate; a second (IFC4.3) model; GPU geometry/texture counts across repeated open/close; canvas removal on leaving; no uncaught page errors.
+`e2e.mjs` checks: landing; unsupported `.rvt`/`.las`/`.glb`/`.splat`/`.dwg` messages; a renamed non-IFC rejected before conversion; a damaged IFC (body cut mid-entity) failing within 3 s with plain words, an allow-listed analytics reason and no library entry; Cancel, Esc and Back during a conversion (back to `/view` or the previous page, conversion worker terminated, no page errors, no library entry); local IFC conversion with real progress and phases in order; framing and fitted clip planes; render on demand (0 frames idle, before and after moving); orbit/zoom smoothness and long tasks; double-click focus; quality change without reload; inspector; fullscreen; distance measurement with a metre label; every locked tool opening its gate; a second (IFC4.3) model; GPU geometry/texture counts across repeated open/close; canvas removal on leaving; opened files listed in the session library; no uncaught page errors.
 
 `e2e-growth.mjs` checks: hero field drawing and moving, no model loaded for it, its CTAs and "By SpatialSense" link, no scroll trap, the field stopping off-screen, compare slider, lead validation and hand-off, gallery filters, credits, a deep-linked sample with per-page SEO meta and JSON-LD, the scene report and its advice, the Share pill and the tools menu gates, PNG export, the use-case prompt, the blog index and a post (metadata, in-article links), analytics privacy, `/view` without a file, mobile.
 
 ### Results on 2026-11-26
 
-Intel UHD Graphics (Comet Lake GT2, Mesa driver, ANGLE on Vulkan), Chrome 156.0.8078.47 on Linux, 1440×900 @2×; from [docs/e2e-report.json](docs/e2e-report.json) and [docs/e2e-growth-report.json](docs/e2e-growth-report.json). **Viewer: 32/32 checks passed. Site: 29/29 checks passed** (re-run on 2026-11-27 after the Share pill and blog were added: 37/37).
+Intel UHD Graphics (Comet Lake GT2, Mesa driver, ANGLE on Vulkan), Chrome 156.0.8078.47 on Linux, 1440×900 @2×; from [docs/e2e-report.json](docs/e2e-report.json) and [docs/e2e-growth-report.json](docs/e2e-growth-report.json). **Viewer: 32/32 checks passed. Site: 29/29 checks passed** (re-run on 2026-11-27 after the Share pill and blog were added: 37/37). Re-run on 2026-11-30 after the damaged-file, Cancel/Back and warm-up changes: **viewer 42/42, site 39/39**.
 
 | Model | Conversion (this browser) | First frame | Orbit/zoom (Quality, 2880×1800) | Notes |
 |---|---|---|---|---|
@@ -165,11 +166,14 @@ src/
   engine/                  ← no React in here
     fragments/BimViewerEngine.ts  renderer, Fragments runtime, loading pipeline, on-demand loop, disposal
     fragments/ifcConvert.worker.ts IFC → Fragments in a module worker (IfcImporter + web-ifc)
+    fragments/warmup.ts            idle-time warm-up of the converter worker, web-ifc.wasm and the Fragments worker
     fragments/DistanceMeasure.ts   snapped point-to-point distance, markers, labels
     fragments/edges/               feature-edge outlines (from the platform adapter)
     fragments/lighting.ts          hemisphere light + camera headlight
     loaders/formats.ts             IFC registry, header sniffing, size cap, friendly errors
     loaders/sceneSource.ts         File/URL reading with progress, error mapping
+    loaders/stepCheck.ts           one-pass check for a truncated STEP body (fails damaged files fast)
+    loaders/prefetch.ts            gallery models fetched on hover/focus/touch
     camera/OrbitRig.ts             damped orbit/pan/zoom/fly with inertia, touch, trackpad pinch
     camera/framing.ts              box framing, framing box without far markers, clip planes
     camera/damping.ts              frame-rate-independent smoothing
@@ -179,7 +183,7 @@ src/
   components/  site · viewer · toolbar · inspector · loading · performance · common
   growth/      analytics allow-list, scene report, UTM links
   hooks/       engine events, throttled stats, file drop, session library
-scripts/       build-samples · posters · prerender · copy-assets · e2e · e2e-growth
+scripts/       build-samples · posters · prerender · copy-assets · e2e · e2e-growth · fixtures (test IFCs and their generator)
 docs/          technical note, screenshots, e2e reports, sample build report, licences
 ```
 

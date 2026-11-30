@@ -10,8 +10,11 @@
 // or it falls back to the one in the SpatialSense monorepo next to this repo.
 // Writes docs/screenshots/*.png and docs/e2e-report.json.
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { createRequire } from 'node:module';
+
+import { boxIfc } from './fixtures/make-ifc.mjs';
 
 const args = process.argv.slice(2);
 const arg = (k, d) => {
@@ -43,6 +46,13 @@ const errors = [];
 page.on('pageerror', (e) => errors.push(String(e)));
 page.on('console', (m) => {
   if (m.type() === 'error') errors.push(m.text().slice(0, 240));
+});
+// conversion workers (a landing page warms one up), so a cancelled load can be checked for a terminated worker
+const converters = new Map();
+page.on('worker', (w) => {
+  if (!/ifcConvert/.test(w.url())) return;
+  converters.set(w, false);
+  w.on('close', () => converters.set(w, true));
 });
 await page.addInitScript(() => {
   window.__lt = [];
@@ -203,6 +213,66 @@ await page.screenshot({ path: path.join(SHOTS, '03-invalid-ifc.png') });
 const baseline = await engine(() => ({ textures: window.__bimViewer.getStats().textures, geometries: window.__bimViewer.getStats().geometries }));
 await page.locator('.error-card .btn', { hasText: 'Back to gallery' }).click();
 
+// ─── 2b. Damaged IFC fails fast; Cancel / Back / Esc leave a load cleanly ───
+// in-app navigation: a reload would empty the session library
+const go = async (p) => {
+  await engine((to) => {
+    window.__bimViewer = null;
+    history.pushState({ inApp: true }, '', to);
+    dispatchEvent(new PopStateEvent('popstate'));
+  }, p);
+  await page.waitForTimeout(300);
+};
+const libraryNames = async () => {
+  await go('/explore');
+  return page.locator('#session-title ~ .mosaic h3').allInnerTexts();
+};
+const DAMAGED = path.join(ROOT, 'scripts/fixtures/damaged-truncated.ifc');
+// 30,000 elements: a conversion that takes seconds, so it can be left mid-way
+const SLOW = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'bim-e2e-')), 'tower-6000-storeys.ifc');
+fs.writeFileSync(SLOW, boxIfc(6000));
+await go('/view');
+const tDamaged = Date.now();
+await page.setInputFiles('[data-testid="file-input"]', DAMAGED);
+await page.locator('.error-card').waitFor({ timeout: 10000 }).catch(() => {});
+const damagedMs = Date.now() - tDamaged;
+const damagedMsg = (await page.locator('.error-card').innerText().catch(() => '')).replace(/\s+/g, ' ');
+check('damaged IFC (body cut mid-entity) fails within 3 s', damagedMs < 3000 && /couldn.t be read/.test(damagedMsg), `${damagedMs} ms · ${damagedMsg.slice(0, 120)}`);
+check('damaged IFC error is plain: no library names or raw parser text', !/web-ifc|abort|native code|technical details/i.test(damagedMsg) && /damaged or incomplete/.test(damagedMsg));
+const failedEvent = await engine(() => (window.__growthEvents ?? []).filter((e) => e.event === 'file_load_failed').at(-1)?.props ?? null);
+check('failure is reported to analytics as an allow-listed reason only', failedEvent?.reason_code === 'ifc_truncated' && !JSON.stringify(failedEvent).includes('damaged'), JSON.stringify(failedEvent));
+const libAfterFail = await libraryNames();
+check('failed files are not added to the session library', !libAfterFail.some((n) => /damaged|renamed/.test(n)), `library: [${libAfterFail.join(', ')}]`);
+
+/** Open a slow-to-convert file from `start`, wait until it is converting, then leave by `how`. */
+async function leaveWhileConverting(start, how) {
+  await go(start);
+  await page.waitForTimeout(300);
+  const before = errors.length;
+  await page.setInputFiles('[data-testid="file-input"]', SLOW);
+  const reached = await waitPhase(['converting'], 20000);
+  const open = [...converters].filter(([, closed]) => !closed).map(([w]) => w);
+  const t0 = Date.now();
+  if (how === 'Esc') await page.keyboard.press('Escape');
+  else await page.locator(`[data-testid="load-${how === 'Back' ? 'back' : 'cancel'}"]`).click({ timeout: 10000 });
+  await page.waitForTimeout(500);
+  const state = await engine(() => ({ path: location.pathname, viewer: !!document.querySelector('[data-testid=viewer]'), veil: !!document.querySelector('[data-testid=loading-veil]') }));
+  // terminate() is immediate, but Chrome reports a worker busy in wasm closed up to ~1 s later
+  const closed = () => open.length > 0 && open.every((w) => converters.get(w));
+  for (let i = 0; i < 30 && !closed(); i++) await page.waitForTimeout(100);
+  return { reached, ms: Date.now() - t0, state, workersClosed: closed(), workers: open.length, newErrors: errors.slice(before) };
+}
+const cancel = await leaveWhileConverting('/view', 'Cancel');
+check('Cancel while converting returns to the /view page and terminates the conversion worker', cancel.reached === 'converting' && cancel.state.path === '/view' && !cancel.state.viewer && cancel.workersClosed && (await page.getByRole('heading', { name: /Open an IFC model/ }).isVisible()), JSON.stringify(cancel));
+check('Cancel raises no page errors', cancel.newErrors.length === 0, cancel.newErrors.join(' | '));
+const esc = await leaveWhileConverting('/view', 'Esc');
+check('Esc while converting cancels the same way', esc.reached === 'converting' && esc.state.path === '/view' && !esc.state.viewer && esc.workersClosed && esc.newErrors.length === 0, JSON.stringify(esc));
+await go('/explore');
+const back = await leaveWhileConverting('/', 'Back');
+check('Back while converting goes back a page and terminates the conversion worker', back.state.path === '/' && !back.state.viewer && back.workersClosed && back.newErrors.length === 0, JSON.stringify(back));
+const libAfterCancel = await libraryNames();
+check('cancelled files are not added to the session library', !libAfterCancel.some((n) => /tower/.test(n)), `library: [${libAfterCancel.join(', ')}]`);
+
 // ─── 3. Local IFC: read → convert (real progress) → fragments → first frame ───
 check('test IFC file available', fs.existsSync(IFC), IFC);
 const r = await openLocal(IFC, 'ifc', '08-loading-convert.png');
@@ -319,13 +389,15 @@ for (const t of tools) {
   const href = await gate.locator('a').getAttribute('href').catch(() => '');
   const cta = await gate.locator('a').innerText().catch(() => '');
   const u = href ? new URL(href) : null;
-  const ok = !!title && /Sign up for free today/.test(cta) && u?.pathname === '/free-trial' && u.searchParams.get('utm_source') === 'bim_viewer' && u.searchParams.get('tool') === t;
+  // Share mirrors the Splat Viewer's gate (SpatialSense home); the BIM tools go to the free trial
+  const want = t === 'share' ? { cta: /Try it in SpatialSense/, path: '/' } : { cta: /Sign up for free today/, path: '/free-trial' };
+  const ok = !!title && want.cta.test(cta) && u?.pathname === want.path && u.searchParams.get('utm_source') === 'bim_viewer' && u.searchParams.get('tool') === t;
   gateResults.push(`${t}:${ok ? title : 'FAIL'}`);
     await gate.locator('button', { hasText: 'Not now' }).click().catch(() => {});
   if (!ok) break;
 }
 const poseAfterGates = await engine(() => window.__bimViewer.rig.getGoal());
-check('every locked tool opens the gate card with the free-trial CTA', gateResults.length === tools.length && gateResults.every((g) => !g.includes('FAIL')), gateResults.join(' · '));
+check('every locked tool opens the gate card with its SpatialSense CTA', gateResults.length === tools.length && gateResults.every((g) => !g.includes('FAIL')), gateResults.join(' · '));
 check('locked tools change nothing in the view', JSON.stringify(poseBeforeGates) === JSON.stringify(poseAfterGates) && (await page.locator('[data-testid="pro-gate"]').count()) === 0);
 
 // ─── 6. Second model: IFC4.3 (scene swap) ───
@@ -363,6 +435,8 @@ await page.waitForTimeout(800);
 const left = await engine(() => ({ canvases: document.querySelectorAll('.viewer canvas').length, onPage: !!document.querySelector('[data-testid=viewer]') }));
 await page.screenshot({ path: path.join(SHOTS, '07-explore-library.png') });
 check('leaving the viewer removes its canvas', !left.onPage && left.canvases === 0, `fragments worker fetched ${workersBefore}× this session`);
+const libNames = await page.locator('#session-title ~ .mosaic h3').allInnerTexts();
+check('files that opened are listed in the session library', libNames.includes(path.basename(IFC)) && libNames.includes(path.basename(IFC2)), `library: [${libNames.join(', ')}]`);
 
 report.pageErrors = errors.filter((e) => !/favicon/.test(e));
 check('no uncaught page errors', report.pageErrors.length === 0, report.pageErrors.slice(0, 3).join(' | '));

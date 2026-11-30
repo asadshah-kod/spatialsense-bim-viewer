@@ -21,6 +21,12 @@ interface Props {
   preview: string | null;
   dragging: boolean;
   onBack: () => void;
+  /** Loading was cancelled (Cancel, Esc): return to where the file was opened. */
+  onCancel: () => void;
+  /** Back pressed while loading: go back one page. */
+  onLeave: () => void;
+  /** The load finished: on screen, or failed. Only successful opens belong in the session library. */
+  onSettled?: (outcome: 'ready' | 'error', elementCount: number | null) => void;
   onPickFile: () => void;
   onThumbnail: (key: string, dataUrl: string) => void;
   onSceneFacts: (key: string, elementCount: number | null) => void;
@@ -30,7 +36,7 @@ interface Props {
 
 let hintShownThisSession = false;
 
-export function Viewer({ source, sourceKey, preview, dragging, onBack, onPickFile, onThumbnail, onSceneFacts, sample }: Props) {
+export function Viewer({ source, sourceKey, preview, dragging, onBack, onCancel, onLeave, onSettled, onPickFile, onThumbnail, onSceneFacts, sample }: Props) {
   const stageRef = useRef<HTMLDivElement>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   const [engine, setEngine] = useState<BimViewerEngine | null>(null);
@@ -146,8 +152,25 @@ export function Viewer({ source, sourceKey, preview, dragging, onBack, onPickFil
         gpu_tier: engine?.gpu.tier ?? null,
       });
     }
-    if (load.phase === 'error') track('file_load_failed', { ...base, reason_code: (load.error?.title ?? 'unknown').toLowerCase().replace(/[^a-z]+/g, '_').slice(0, 40) });
+    if (load.phase === 'error') track('file_load_failed', { ...base, reason_code: load.error?.reason ?? 'unknown' });
   }, [info, load, sample, engine]);
+
+  const settledRef = useRef(onSettled);
+  settledRef.current = onSettled;
+  useEffect(() => {
+    if (phase === 'ready' || phase === 'error') settledRef.current?.(phase, phase === 'ready' ? (engine?.info?.elementCount ?? null) : null);
+  }, [phase, engine]);
+
+  // Cancel and Back while loading: stop the conversion worker and drop the partial model now,
+  // not only when the viewer unmounts
+  const loading = phase !== 'idle' && phase !== 'ready' && phase !== 'error';
+  const stopLoad = useCallback(
+    (then: () => void) => {
+      engine?.closeScene();
+      then();
+    },
+    [engine],
+  );
 
   useEffect(() => {
     document.body.classList.toggle('poster-mode', posterMode);
@@ -217,6 +240,7 @@ export function Viewer({ source, sourceKey, preview, dragging, onBack, onPickFil
       if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       const k = e.key;
+      if (k === 'Escape' && loading) return stopLoad(onCancel);
       if (k === 'Escape') {
         setHelpOpen(false);
         setInspectorOpen(false);
@@ -247,7 +271,7 @@ export function Viewer({ source, sourceKey, preview, dragging, onBack, onPickFil
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [engine, onBack, setQuality, toggleFullscreen]);
+  }, [engine, loading, onBack, onCancel, stopLoad, setQuality, toggleFullscreen]);
 
   const isLight = background === 'studio';
 
@@ -263,7 +287,7 @@ export function Viewer({ source, sourceKey, preview, dragging, onBack, onPickFil
         <div ref={stageRef} className={`viewer-stage${revealing ? ' focus-in' : ''}`} onPointerDown={() => setHint(false)} />
         <div className="vignette" />
 
-        <LoadingVeil info={info} load={load} preview={preview} title={sample?.title} onRetry={onPickFile} onBack={onBack} />
+        <LoadingVeil info={info} load={load} preview={preview} title={sample?.title} onRetry={onPickFile} onBack={onBack} onCancel={() => stopLoad(onCancel)} onLeave={() => stopLoad(onLeave)} />
 
         <TopBar
           title={sample?.title}

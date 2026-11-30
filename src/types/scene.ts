@@ -64,7 +64,8 @@ export interface LoadState {
   firstLightMs: number | null;
   /** ms from start to `ready`. */
   readyMs: number | null;
-  error: { title: string; detail: string; hint?: string } | null;
+  /** Plain words for the person, plus an allow-listed reason code for analytics. */
+  error: { title: string; hint?: string; reason: string } | null;
 }
 
 export type QualityLevel = 'performance' | 'balanced' | 'quality' | 'ultra';

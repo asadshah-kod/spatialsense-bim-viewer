@@ -13,6 +13,10 @@ interface Props {
   title?: string;
   onRetry: () => void;
   onBack: () => void;
+  /** Stop loading and return to where the file was opened (the /view page or the gallery). */
+  onCancel: () => void;
+  /** Stop loading and go back one page. */
+  onLeave: () => void;
 }
 
 type Stage = { id: string; label: string; phases: LoadPhase[] };
@@ -55,7 +59,7 @@ function humanStatus(load: LoadState | null, info: SceneInfo | null): string {
  * When the first frame is on screen the veil dissolves while the live model comes into
  * focus underneath (see `.viewer-stage.focus-in`).
  */
-export function LoadingVeil({ info, load, preview, title, onRetry, onBack }: Props) {
+export function LoadingVeil({ info, load, preview, title, onRetry, onBack, onCancel, onLeave }: Props) {
   const phase = load?.phase ?? 'idle';
   const visible = phase !== 'idle' && phase !== 'ready';
   const [details, setDetails] = useState(false);
@@ -91,12 +95,6 @@ export function LoadingVeil({ info, load, preview, title, onRetry, onBack }: Pro
               Back to gallery
             </button>
           </div>
-          {load.error.detail && (
-            <details className="veil2-details">
-              <summary>Technical details</summary>
-              <code>{load.error.detail}</code>
-            </details>
-          )}
         </div>
       ) : (
         <div className="veil2-center" role="status" aria-live="polite">
@@ -106,6 +104,16 @@ export function LoadingVeil({ info, load, preview, title, onRetry, onBack }: Pro
             <span style={progress != null ? { transform: `scaleX(${Math.max(0.02, progress)})` } : undefined} />
           </div>
           <p className="veil2-status">{humanStatus(load, info)}</p>
+          {visible && (
+            <div className="veil2-actions">
+              <button className="btn" onClick={onCancel} data-testid="load-cancel">
+                Cancel
+              </button>
+              <button className="btn" onClick={onLeave} data-testid="load-back">
+                Back
+              </button>
+            </div>
+          )}
           <button className="veil2-more" onClick={() => setDetails((v) => !v)} aria-expanded={details}>
             {details ? 'Hide details' : 'Details'}
           </button>

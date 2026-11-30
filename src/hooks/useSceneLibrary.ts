@@ -15,8 +15,31 @@ export interface LibraryEntry {
   elementCount: number | null;
 }
 
-function keyFor(src: SceneSource): string {
+const MAX_ENTRIES = 12;
+
+export function keyFor(src: SceneSource): string {
   return src.kind === 'file' ? `file:${src.file.name}:${src.file.size}:${src.file.lastModified}` : `url:${src.url}`;
+}
+
+/**
+ * The library after a load settles. Only scenes that reached the screen are listed: a file
+ * that failed is dropped (also when an earlier open of it had worked). A cancelled load never
+ * settles, so it never adds an entry.
+ */
+export function afterLoad(prev: LibraryEntry[], src: SceneSource, outcome: 'ready' | 'error', now: number, elementCount: number | null = null): LibraryEntry[] {
+  const key = keyFor(src);
+  if (outcome === 'error') return prev.some((e) => e.key === key) ? prev.filter((e) => e.key !== key) : prev;
+  const existing = prev.find((e) => e.key === key);
+  let format: FormatId | null = null;
+  try {
+    format = formatForName(sourceName(src)).id;
+  } catch {
+    format = null;
+  }
+  const entry: LibraryEntry = existing
+    ? { ...existing, openedAt: now, elementCount: elementCount ?? existing.elementCount }
+    : { key, name: sourceName(src), sizeBytes: sourceSize(src), format, source: src, thumbnail: null, openedAt: now, elementCount };
+  return [entry, ...prev.filter((e) => e.key !== key)].slice(0, MAX_ENTRIES);
 }
 
 /**
@@ -26,22 +49,8 @@ function keyFor(src: SceneSource): string {
 export function useSceneLibrary() {
   const [entries, setEntries] = useState<LibraryEntry[]>([]);
 
-  const remember = useCallback((src: SceneSource): string => {
-    const key = keyFor(src);
-    setEntries((prev) => {
-      const existing = prev.find((e) => e.key === key);
-      let format: FormatId | null = null;
-      try {
-        format = formatForName(sourceName(src)).id;
-      } catch {
-        format = null;
-      }
-      const entry: LibraryEntry = existing
-        ? { ...existing, openedAt: Date.now() }
-        : { key, name: sourceName(src), sizeBytes: sourceSize(src), format, source: src, thumbnail: null, openedAt: Date.now(), elementCount: null };
-      return [entry, ...prev.filter((e) => e.key !== key)].slice(0, 12);
-    });
-    return key;
+  const settle = useCallback((src: SceneSource, outcome: 'ready' | 'error', elementCount: number | null = null) => {
+    setEntries((prev) => afterLoad(prev, src, outcome, Date.now(), elementCount));
   }, []);
 
   const update = useCallback((key: string, patch: Partial<Pick<LibraryEntry, 'thumbnail' | 'elementCount'>>) => {
@@ -56,5 +65,5 @@ export function useSceneLibrary() {
 
   const forget = useCallback((key: string) => setEntries((prev) => prev.filter((e) => e.key !== key)), []);
 
-  return { entries, remember, update, forget, keyFor };
+  return { entries, settle, update, forget, keyFor };
 }

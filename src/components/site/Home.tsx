@@ -7,7 +7,7 @@ import { spatialSenseUrl } from '../../growth/links';
 import { navigate, navigateWithTransition } from '../../router';
 import { Icon, type IconName } from '../common/Icon';
 import { CompareSlider } from './CompareSlider';
-import { Gallery } from './Gallery';
+import { Gallery, sampleIntent } from './Gallery';
 import { HeroField, offsetWithin } from './HeroField';
 import { AppLink, Reveal, SiteFooter } from './SiteChrome';
 
@@ -25,6 +25,7 @@ function SceneLink({ sample, children }: { sample: Sample; children: React.React
     <a
       className="b light"
       href={`/explore/${sample.id}`}
+      {...sampleIntent(sample)}
       onClick={(e) => {
         e.preventDefault();
         track('showcase_model_opened', { sample_id: sample.id, category: sample.categories[0], placement: 'story' });

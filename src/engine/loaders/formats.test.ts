@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { checkSize, extensionOf, formatBytes, formatForName, MAX_IFC_BYTES, schemaFromHeader, schemaLabel, sniffMismatch, UnsupportedFormatError } from './formats';
-import { describeLoadError, resolveFormat } from './sceneSource';
+import { describeLoadError, LoadFailure, resolveFormat } from './sceneSource';
 
 const bytes = (s: string) => new TextEncoder().encode(s);
 const ifcHeader = (schema: string) =>
@@ -91,9 +91,31 @@ describe('size cap (300 MB, as the SpatialSense unified viewer)', () => {
 describe('errors and formatting', () => {
   it('turns failures into actionable messages', () => {
     expect(describeLoadError(new Error('HTTP 404 fetching /x.frag')).title).toMatch(/download/);
+    expect(describeLoadError(new Error('HTTP 404 fetching /x.frag')).reason).toBe('network');
+    expect(describeLoadError(new RangeError('Array buffer allocation failed'))).toMatchObject({ reason: 'out_of_memory' });
     expect(describeLoadError(new RangeError('Array buffer allocation failed')).title).toMatch(/memory/);
-    expect(describeLoadError(new Error('The converted model has no renderable geometry.')).title).toMatch(/no 3D geometry/);
-    expect(describeLoadError(new Error('web-ifc: bad line')).title).toMatch(/couldn't be converted/);
+    expect(describeLoadError(new LoadFailure('no_geometry')).title).toMatch(/no 3D geometry/);
+  });
+
+  it('maps a parser abort to plain words, keeping library names and raw messages out of the copy', () => {
+    for (const err of [
+      new Error('Aborted(native code called abort())'),
+      new WebAssembly.RuntimeError('Aborted(). Build with -sASSERTIONS for more info.'),
+      new Error('web-ifc: bad line'),
+      new LoadFailure('parser_abort'),
+      new LoadFailure('ifc_truncated'),
+      new LoadFailure('empty_model'),
+      new LoadFailure('converter_crashed'),
+    ]) {
+      const copy = describeLoadError(err);
+      expect(copy.title).toBe("This IFC file couldn't be read");
+      expect(copy.hint).toBe('The file looks damaged or incomplete. Try exporting it again from your BIM tool.');
+      const shown = `${copy.title} ${copy.hint}`;
+      expect(shown).not.toMatch(/web-ifc|abort|native|wasm|fragments/i);
+      expect(copy).not.toHaveProperty('detail');
+    }
+    expect(describeLoadError(new Error('Aborted(native code called abort())')).reason).toBe('parser_abort');
+    expect(describeLoadError(new LoadFailure('ifc_truncated')).reason).toBe('ifc_truncated');
   });
 
   it('formats byte sizes', () => {

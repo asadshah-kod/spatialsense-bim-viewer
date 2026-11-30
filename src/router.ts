@@ -59,10 +59,17 @@ export function navigate(path: string, opts: { replace?: boolean } = {}): void {
   const target = new URL(path, location.origin);
   for (const k of ['internal', 'perf', 'debug']) if (keep.has(k) && !target.searchParams.has(k)) target.searchParams.set(k, keep.get(k)!);
   const href = target.pathname + target.search + target.hash;
-  if (opts.replace) history.replaceState(null, '', href);
-  else history.pushState(null, '', href);
+  // entries pushed here are marked, so goBack() knows the previous entry is this site
+  if (opts.replace) history.replaceState(history.state, '', href);
+  else history.pushState({ inApp: true }, '', href);
   listeners.forEach((l) => l());
   if (!target.hash) window.scrollTo({ top: 0 });
+}
+
+/** Back one page when the previous entry is this site; otherwise (a direct link) to the gallery. */
+export function goBack(): void {
+  if ((history.state as { inApp?: boolean } | null)?.inApp) history.back();
+  else navigate('/explore', { replace: true });
 }
 
 /**

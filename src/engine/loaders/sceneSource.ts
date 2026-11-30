@@ -80,26 +80,64 @@ export async function fetchWithProgress(
   return out;
 }
 
-/** Turn whatever the importer, the fragments worker or the network threw into something a person can act on. */
-export function describeLoadError(err: unknown): { title: string; detail: string; hint?: string } {
-  if (err instanceof UnsupportedFormatError) return { title: err.title, detail: '', hint: err.hint };
-  const msg = err instanceof Error ? err.message : String(err);
-  if (/failed to fetch|networkerror|load failed|http(?:\s|_)?\d{3}|status/i.test(msg)) {
-    return { title: "Couldn't download the model", detail: msg, hint: 'Check your connection and try again.' };
+/**
+ * Why a load failed, as an allow-listed code. It goes to analytics (`reason_code`); the person
+ * sees only the plain title and hint, never a library name or a raw parser message.
+ */
+export type LoadErrorReason =
+  | 'unsupported_format'
+  | 'ifc_truncated'
+  | 'parser_abort'
+  | 'schema_unknown'
+  | 'conversion_failed'
+  | 'converter_crashed'
+  | 'empty_model'
+  | 'no_geometry'
+  | 'out_of_memory'
+  | 'network';
+
+/** A failure whose cause is already known (the converter worker, the facts read after loading). */
+export class LoadFailure extends Error {
+  readonly reason: LoadErrorReason;
+  constructor(reason: LoadErrorReason) {
+    super(reason);
+    this.name = 'LoadFailure';
+    this.reason = reason;
   }
-  if (/out of memory|allocation|array buffer allocation|invalid array length|memory access out of bounds/i.test(msg)) {
-    return {
-      title: 'Not enough memory to open this model',
-      detail: msg,
-      hint: 'Close other tabs and try again. SpatialSense converts large models once on the server and streams them.',
-    };
+}
+
+export interface LoadErrorCopy {
+  title: string;
+  hint?: string;
+  reason: LoadErrorReason;
+}
+
+const UNREADABLE = { title: "This IFC file couldn't be read", hint: 'The file looks damaged or incomplete. Try exporting it again from your BIM tool.' };
+
+/** Turn whatever the converter, the fragments worker or the network threw into words a person can act on. */
+export function describeLoadError(err: unknown): LoadErrorCopy {
+  if (err instanceof UnsupportedFormatError) return { title: err.title, hint: err.hint, reason: 'unsupported_format' };
+  const reason = err instanceof LoadFailure ? err.reason : reasonOf(err);
+  switch (reason) {
+    case 'network':
+      return { title: "Couldn't download the model", hint: 'Check your connection and try again.', reason };
+    case 'out_of_memory':
+      return {
+        title: 'Not enough memory to open this model',
+        hint: 'Close other tabs and try again. SpatialSense converts large models once on the server and streams them.',
+        reason,
+      };
+    case 'no_geometry':
+      return { title: 'This IFC has no 3D geometry', hint: 'It may hold only data (properties, schedules) or use geometry types the viewer does not read.', reason };
+    default:
+      return { ...UNREADABLE, reason };
   }
-  if (/no renderable|no geometry|empty model/i.test(msg)) {
-    return { title: 'This IFC has no 3D geometry', detail: msg, hint: 'It may hold only data (properties, schedules) or use geometry types the converter does not read.' };
-  }
-  return {
-    title: "This IFC couldn't be converted",
-    detail: msg,
-    hint: 'The file may be truncated, or use an IFC variant the open-source converter (web-ifc) does not read.',
-  };
+}
+
+function reasonOf(err: unknown): LoadErrorReason {
+  const msg = err instanceof Error ? `${err.name} ${err.message}` : String(err);
+  if (/failed to fetch|networkerror|load failed|http(?:\s|_)?\d{3}/i.test(msg)) return 'network';
+  if (/out of memory|allocation|invalid array length|memory access out of bounds/i.test(msg)) return 'out_of_memory';
+  if (/abort/i.test(msg)) return 'parser_abort';
+  return 'conversion_failed';
 }

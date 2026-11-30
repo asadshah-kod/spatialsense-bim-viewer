@@ -9,11 +9,12 @@ import { Viewer } from './components/viewer/Viewer';
 import { postBySlug } from './content/blog';
 import { sampleById } from './content/samples';
 import { jsonLdFor, pageSeo, siteOrigin } from './content/seo';
+import { scheduleEngineWarmup } from './engine/fragments/warmup';
 import { ACCEPT_ATTRIBUTE, checkSize, formatForName, MAX_IFC_MB, UnsupportedFormatError } from './engine/loaders/formats';
 import { sizeBucket, track } from './growth/events';
 import { useFileDrop } from './hooks/useFileDrop';
-import { useSceneLibrary } from './hooks/useSceneLibrary';
-import { applyMeta, navigate, type Route, routePath, useRoute } from './router';
+import { keyFor, useSceneLibrary } from './hooks/useSceneLibrary';
+import { applyMeta, goBack, navigate, type Route, routePath, useRoute } from './router';
 import type { SceneSource } from './types/scene';
 
 const SITE_URL = siteOrigin(import.meta.env.VITE_SITE_URL);
@@ -24,18 +25,16 @@ export function App() {
   const [local, setLocal] = useState<{ source: SceneSource; key: string } | null>(null);
   const [siteError, setSiteError] = useState<{ title: string; hint?: string } | null>(null);
   const picker = useRef<HTMLInputElement>(null);
-  const { remember, update } = library;
+  const { settle, update } = library;
 
   useEffect(() => applyMeta(pageSeo(route), routePath(route), SITE_URL, jsonLdFor(route, SITE_URL)), [route]);
 
-  const openLocal = useCallback(
-    (source: SceneSource) => {
-      setSiteError(null);
-      setLocal({ source, key: remember(source) });
-      navigate('/view');
-    },
-    [remember],
-  );
+  // the library records a file only once it is on screen (see Viewer onSettled)
+  const openLocal = useCallback((source: SceneSource) => {
+    setSiteError(null);
+    setLocal({ source, key: keyFor(source) });
+    navigate('/view');
+  }, []);
 
   const openFiles = useCallback(
     (files: File[], how: 'drop' | 'browse') => {
@@ -77,6 +76,8 @@ export function App() {
         dragging={dragging}
         sample={sample}
         onBack={() => navigate('/explore')}
+        onCancel={() => navigate('/explore')}
+        onLeave={goBack}
         onPickFile={openPicker}
         onThumbnail={onThumbnail}
         onSceneFacts={onSceneFacts}
@@ -96,6 +97,13 @@ export function App() {
         preview={entry?.thumbnail ?? null}
         dragging={dragging}
         onBack={() => navigate('/explore')}
+        // back to the /view page, which offers to open a file
+        onCancel={() => setLocal(null)}
+        onLeave={() => {
+          setLocal(null);
+          goBack();
+        }}
+        onSettled={(outcome, elementCount) => settle(local.source, outcome, elementCount)}
         onPickFile={openPicker}
         onThumbnail={onThumbnail}
         onSceneFacts={onSceneFacts}
@@ -136,6 +144,9 @@ export function App() {
 }
 
 function SitePage({ children, onOpenFile, dragging, error, route }: { children: ReactNode; onOpenFile: () => void; dragging: boolean; error: { title: string; hint?: string } | null; route: Route }) {
+  // landing pages warm the IFC engine in idle time, so the first file opens without a cold start
+  const landing = route.name === 'home' || route.name === 'explore' || route.name === 'view';
+  useEffect(() => (landing ? scheduleEngineWarmup() : undefined), [landing]);
   return (
     <div className="site" data-testid="site">
       <SiteNav onOpenFile={onOpenFile} route={route} />

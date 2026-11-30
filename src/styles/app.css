@@ -738,9 +738,6 @@ kbd {
 .veil2-stages { text-align: left; max-width: 340px; margin: 12px auto 0; padding: 14px 16px; border-radius: 14px; background: rgba(0, 0, 0, 0.35); }
 .veil2-hint { margin: 14px auto 0; max-width: 440px; color: rgba(255, 255, 255, 0.66); font-size: 15px; line-height: 1.5; }
 .veil2-actions { display: flex; gap: 10px; justify-content: center; margin-top: 26px; flex-wrap: wrap; }
-.veil2-details { margin: 22px auto 0; max-width: 440px; color: rgba(255, 255, 255, 0.4); font-size: 12px; text-align: left; }
-.veil2-details summary { cursor: pointer; text-align: center; }
-.veil2-details code { display: block; margin-top: 8px; font-family: var(--mono); white-space: pre-wrap; word-break: break-word; }
 @keyframes veil-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 @keyframes hairline { from { transform: translateX(-110%); } to { transform: translateX(310%); } }
 

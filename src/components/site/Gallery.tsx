@@ -1,10 +1,21 @@
 import { useMemo, useState } from 'react';
 
 import { CATEGORY_LABEL, populatedCategories, type Sample, type SampleCategory } from '../../content/samples';
+import { prefetchFragmentsWorker } from '../../engine/fragments/warmup';
 import { formatCount } from '../../engine/loaders/formats';
+import { prefetchModel } from '../../engine/loaders/prefetch';
 import { track } from '../../growth/events';
 import { navigateWithTransition } from '../../router';
 import { Icon } from '../common/Icon';
+
+/** Pointing at, focusing or touching a scene starts its download, so the viewer has a head start. */
+export function sampleIntent(sample: Sample) {
+  const start = () => {
+    prefetchModel(sample.source.url);
+    prefetchFragmentsWorker();
+  };
+  return { onPointerEnter: start, onFocus: start, onTouchStart: start };
+}
 
 /** Mosaic rhythm: spans assigned by position so any set of scenes reads as an edited layout. */
 const RHYTHM: Array<'feature' | 'tall' | 'standard' | 'wide'> = ['feature', 'tall', 'standard', 'standard', 'standard', 'wide', 'wide', 'tall', 'standard', 'standard', 'feature', 'standard', 'standard'];
@@ -17,6 +28,7 @@ export function ArtCard({ sample, span = 'standard', placement }: { sample: Samp
       className={`art ${span}`}
       data-testid={`sample-card-${sample.id}`}
       aria-label={`${sample.title}. ${CATEGORY_LABEL[sample.categories[0]!]}. Explore in 3D.`}
+      {...sampleIntent(sample)}
       onClick={(e) => {
         if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
         e.preventDefault();

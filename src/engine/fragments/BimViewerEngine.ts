@@ -14,7 +14,9 @@ import type {
 } from '../../types/scene';
 import { OrbitRig } from '../camera/OrbitRig';
 import { fitClipPlanes, framePoseForBox, framingBox, type ItemBox, type OrbitPose, type RobustBounds } from '../camera/framing';
-import { describeLoadError, fetchWithProgress, readFileWithProgress, resolveFormat, sourceName, sourceSize } from '../loaders/sceneSource';
+import { takePrefetched } from '../loaders/prefetch';
+import { describeLoadError, fetchWithProgress, LoadFailure, readFileWithProgress, resolveFormat, sourceName, sourceSize } from '../loaders/sceneSource';
+import { stepStructureProblem } from '../loaders/stepCheck';
 import { FrameStats } from '../rendering/FrameStats';
 import { AdaptiveResolution, classifyGpu, defaultQualityFor, graphicsQualityFor, presetFor, type QualityPreset } from '../rendering/quality';
 import { DistanceMeasure } from './DistanceMeasure';
@@ -22,18 +24,19 @@ import { FragmentsEdges } from './edges';
 import { Emitter } from './emitter';
 import type { IfcConvertRequest, IfcConvertResponse } from './ifcConvert.worker';
 import { addFragmentsLights, aimHeadlight } from './lighting';
+import { FRAGMENTS_WORKER_URL, prefetchFragmentsWorker, takeConverter, wasmPath, yieldWarmup } from './warmup';
 
 const FOV = 50;
 /** Model ids are unique per page, not per engine: the hero and the viewer can coexist briefly. */
 let modelSeq = 0;
-/** Served from public/engine/ (copied from node_modules by scripts/copy-assets.mjs). */
-const ENGINE_ASSETS = '/engine/';
 /** Camera still for this long → full-detail refresh of the fragments tiles. */
 const MOTION_SETTLE_MS = 250;
 /** Fragments re-checks the view every ~100 ms forever; freeze a model after this many no-op updates. */
 const IDLE_UPDATES_BEFORE_FREEZE = 3;
 /** If the first frame never draws triangles (everything culled), stop waiting after this. */
 const FIRST_LIGHT_TIMEOUT_MS = 8000;
+/** Up to this size the STEP structure check runs on the main thread (≤ ~40 ms) before any worker starts. */
+const MAIN_THREAD_CHECK_BYTES = 32 * 1024 * 1024;
 /** Above this many elements, frame on the model box instead of fetching every element's box. */
 const MAX_FRAMING_ITEMS = 100_000;
 /** IFC classes that are often markers or placeholders placed away from the model (see framingBox). */
@@ -159,7 +162,7 @@ export class BimViewerEngine extends Emitter<EngineEvents> {
     this.preset = this.computePreset(this.quality);
 
     this.headlight = addFragmentsLights(this.scene);
-    this.fragments = new FragmentsModels(`${ENGINE_ASSETS}fragments-worker.mjs`);
+    this.fragments = new FragmentsModels(FRAGMENTS_WORKER_URL);
     this.edges = new FragmentsEdges(this.fragments, { solid: true, xray: false });
     this.edges.setVisible(this.preset.edges);
 
@@ -198,7 +201,11 @@ export class BimViewerEngine extends Emitter<EngineEvents> {
     const token = ++this.loadToken;
     const stale = () => token !== this.loadToken || this.disposed;
     this.unloadCurrent();
+    // fetched alongside the model, not after it: Fragments starts its worker only in load()
+    prefetchFragmentsWorker();
     const prebuilt = src.kind === 'url' ? (src.prebuilt ?? null) : null;
+    // a pre-converted model needs the bandwidth more than a converter warm-up does
+    if (prebuilt) yieldWarmup();
     this.load = { ...idleLoad(), phase: 'reading', startedAt: performance.now(), bytesTotal: src.kind === 'file' ? src.file.size : null };
     this.info = {
       id: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`,
@@ -234,12 +241,16 @@ export class BimViewerEngine extends Emitter<EngineEvents> {
         bytes = await readFileWithProgress(src.file, (n) => onBytes(n, src.file.size), stale);
       } else {
         this.abort = new AbortController();
-        bytes = await fetchWithProgress(src.url, this.abort.signal, onBytes);
+        const signal = this.abort.signal;
+        // a gallery card hovered before the click has started this download already
+        bytes = await (takePrefetched(src.url, onBytes)?.catch(() => fetchWithProgress(src.url, signal, onBytes)) ?? fetchWithProgress(src.url, signal, onBytes));
       }
       if (stale()) return;
 
       // converting: IFC → Fragments off the main thread (pre-converted samples skip this)
       if (!prebuilt) {
+        // a body cut off mid-entity makes the converter spin for 10 s+ before it aborts
+        if (bytes.byteLength <= MAIN_THREAD_CHECK_BYTES && stepStructureProblem(bytes)) throw new LoadFailure('ifc_truncated');
         this.setPhase('converting');
         const t0 = performance.now();
         bytes = await this.convert(bytes, stale);
@@ -431,15 +442,16 @@ export class BimViewerEngine extends Emitter<EngineEvents> {
   /** IFC bytes → Fragments bytes in a module worker (web-ifc WASM served from this app). */
   private convert(bytes: Uint8Array, stale: () => boolean): Promise<Uint8Array> {
     return new Promise((resolve, reject) => {
-      const worker = new Worker(new URL('./ifcConvert.worker.ts', import.meta.url), { type: 'module', name: 'ifc-convert' });
+      // the spare warmed on a landing page when there is one (module and wasm already loaded)
+      const worker = takeConverter();
       const done = () => {
         worker.terminate();
         if (this.converter?.worker === worker) this.converter = null;
       };
       this.converter = { worker, reject };
-      worker.onerror = (e) => {
+      worker.onerror = worker.onmessageerror = () => {
         done();
-        reject(new Error(e.message || 'The IFC converter stopped unexpectedly'));
+        reject(new LoadFailure('converter_crashed'));
       };
       worker.onmessage = (e: MessageEvent<IfcConvertResponse>) => {
         const msg = e.data;
@@ -457,13 +469,13 @@ export class BimViewerEngine extends Emitter<EngineEvents> {
           }
         } else if (msg.type === 'error') {
           done();
-          reject(new Error(msg.message));
-        } else {
+          reject(new LoadFailure(msg.reason));
+        } else if (msg.type === 'done') {
           done();
           resolve(msg.frag);
         }
       };
-      const request: IfcConvertRequest = { buffer: bytes.buffer as ArrayBuffer, wasmPath: new URL(ENGINE_ASSETS, location.href).href };
+      const request: IfcConvertRequest = { type: 'convert', buffer: bytes.buffer as ArrayBuffer, wasmPath: wasmPath() };
       worker.postMessage(request, [request.buffer]);
     });
   }
@@ -479,10 +491,12 @@ export class BimViewerEngine extends Emitter<EngineEvents> {
   /** Measured facts from the converted model: items with geometry, their IFC classes, storeys. */
   private async readFacts(model: FragmentsModel, stale: () => boolean): Promise<{ ids: number[]; byCategory: Record<string, number[]> } | null> {
     const ids = await this.call(model.getItemsIdsWithGeometry());
-    if (ids.length === 0) throw new Error('The converted model has no renderable geometry.');
     if (stale()) return null;
-    const withGeometry = new Set(ids);
     const byCategory = await this.call(model.getItemsOfCategories([/.*/]));
+    if (stale()) return null;
+    // no entities at all: the parser read nothing (a damaged body); entities but no shapes: a data-only IFC
+    if (ids.length === 0) throw new LoadFailure(Object.keys(byCategory).length ? 'no_geometry' : 'empty_model');
+    const withGeometry = new Set(ids);
     let categories = 0;
     for (const items of Object.values(byCategory)) if (items.some((id) => withGeometry.has(id))) categories++;
     const storeys = Object.entries(byCategory).find(([name]) => name.toUpperCase() === 'IFCBUILDINGSTOREY')?.[1].length ?? 0;
