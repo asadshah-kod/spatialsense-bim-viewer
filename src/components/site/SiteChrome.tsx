@@ -1,7 +1,7 @@
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 
 import { track } from '../../growth/events';
-import { spatialSenseUrl } from '../../growth/links';
+import { PRIVACY_POLICY, spatialSenseUrl, VIEWERS, type ViewerId } from '../../growth/links';
 import { navigate, type Route } from '../../router';
 
 export function Logo({ height = 20, className = 'logo' }: { height?: number; className?: string }) {
@@ -65,21 +65,41 @@ export function SiteNav({ onOpenFile, route }: { onOpenFile: () => void; route: 
   );
 }
 
+/** Same footer in every SpatialSense viewer: own links, then the row of sibling viewers. */
 export function SiteFooter() {
   return (
     <footer className="site-footer">
       <div className="site-wrap row">
         <Logo height={16} />
-        <span>Local files are rendered in your browser and never uploaded.</span>
+        <span>Your files open in your browser and are never uploaded.</span>
         <nav aria-label="Footer">
           <AppLink to="/explore">Gallery</AppLink>
           <AppLink to="/blog">Blog</AppLink>
-          <AppLink to="/credits">Model credits</AppLink>
+          <AppLink to="/credits">Credits</AppLink>
           <AppLink to="/get-a-walkthrough">Get a walkthrough</AppLink>
-          <a href={spatialSenseUrl('footer')}>SpatialSense</a>
+          <a href={spatialSenseUrl('footer')} onClick={() => track('upgrade_cta_clicked', { cta_id: 'footer_spatialsense', placement: 'footer' })}>
+            SpatialSense for teams
+          </a>
+          <a href={PRIVACY_POLICY}>Privacy</a>
         </nav>
       </div>
+      <ViewerLinks current="bim" />
     </footer>
+  );
+}
+
+export function ViewerLinks({ current }: { current: ViewerId }) {
+  return (
+    <div className="site-wrap row viewers">
+      <span>Free viewers</span>
+      <nav aria-label="Free viewers">
+        {VIEWERS.filter((v) => v.url).map((v) => (
+          <a key={v.id} href={v.url!} aria-current={v.id === current ? 'page' : undefined}>
+            {v.label}
+          </a>
+        ))}
+      </nav>
+    </div>
   );
 }
 

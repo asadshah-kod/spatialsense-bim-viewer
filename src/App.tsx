@@ -3,6 +3,7 @@ import { Component, type ErrorInfo, type ReactNode, useCallback, useEffect, useR
 import { Icon } from './components/common/Icon';
 import { BlogIndex, BlogPost } from './components/site/Blog';
 import { Credits, Explore, Walkthrough } from './components/site/Explore';
+import { ConsentBanner } from './components/site/ConsentBanner';
 import { Home } from './components/site/Home';
 import { SiteNav } from './components/site/SiteChrome';
 import { Viewer } from './components/viewer/Viewer';
@@ -127,6 +128,7 @@ export function App() {
   return (
     <ErrorBoundary>
       {page}
+      <ConsentBanner />
       <input
         ref={picker}
         type="file"

@@ -248,6 +248,9 @@
 .site-footer a:hover { color: var(--fg); }
 .site-footer .logo { height: 16px; opacity: 0.85; }
 .site-footer nav { display: flex; gap: 20px; flex-wrap: wrap; }
+.site-footer .viewers { justify-content: flex-start; margin-top: 22px; padding-top: 22px; border-top: 1px solid var(--line); }
+.site-footer .viewers > span { color: var(--fg-3); }
+.site-footer [aria-current='page'] { color: var(--fg); }
 
 /* ── Drop + errors ───────────────────────────────────── */
 .site-drop { position: fixed; inset: 14px; z-index: 60; border-radius: 26px; border: 1.5px dashed rgba(255, 255, 255, 0.4); background: rgba(5, 5, 6, 0.72); backdrop-filter: blur(10px); display: grid; place-items: center; text-align: center; font-size: 24px; font-weight: 600; letter-spacing: -0.02em; pointer-events: none; animation: fade-in 150ms ease; }
@@ -398,3 +401,24 @@ body.poster-mode .topbar, body.poster-mode .left-toolbar, body.poster-mode .dock
 .post-cta .row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 20px; }
 .post-related { margin-top: 72px; }
 .post-related h2 { font-size: 24px; letter-spacing: -.02em; margin: 0 0 20px; }
+
+/* ── Cookie consent (same as Splat Studio) ─────────────── */
+.consent {
+  position: fixed;
+  z-index: 60;
+  left: 20px;
+  bottom: 20px;
+  max-width: 360px;
+  padding: 16px 18px;
+  border-radius: 16px;
+  background: rgba(20, 20, 23, 0.92);
+  border: 1px solid var(--line-2);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  color: var(--fg-2);
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+.consent p { margin: 0 0 12px; }
+.consent .row { display: flex; gap: 8px; }
+@media (max-width: 640px) { .consent { left: 16px; right: 16px; bottom: 16px; max-width: none; } }
