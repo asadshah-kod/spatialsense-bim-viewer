@@ -38,15 +38,33 @@ export function LeadForm({ defaultOffer = 'walkthrough' }: { defaultOffer?: (typ
   const [capture, setCapture] = useState('');
   const [errors, setErrors] = useState<Record<string, string>>({});
 
+  const check = (field: string, value: string): string => {
+    if (field === 'email') return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(value.trim()) ? '' : 'Enter a work email, like name@company.com.';
+    if (field === 'company') return value.trim() ? '' : 'Enter your company name.';
+    if (field === 'role') return value ? '' : 'Choose the role closest to yours.';
+    return value ? '' : 'Choose what you capture.';
+  };
+  // inline, but never while typing: a field is checked when the visitor leaves it, and an error clears as soon as it is fixed
+  const onBlur = (field: string) => (e: React.FocusEvent<HTMLInputElement | HTMLSelectElement>) => {
+    if (e.target.value) setErrors((prev) => ({ ...prev, [field]: check(field, e.target.value) }));
+  };
+  const onFix = (field: string, value: string) => {
+    if (errors[field] && !check(field, value)) setErrors((prev) => ({ ...prev, [field]: '' }));
+  };
+
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
+    const values: Record<string, string> = { email, company, role, capture };
     const next: Record<string, string> = {};
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email.trim())) next.email = 'Enter your work email.';
-    if (!company.trim()) next.company = 'Enter your company.';
-    if (!role) next.role = 'Choose your role.';
-    if (!capture) next.capture = 'Choose a capture type.';
+    for (const [k, v] of Object.entries(values)) {
+      const msg = check(k, v);
+      if (msg) next[k] = msg;
+    }
     setErrors(next);
-    if (Object.keys(next).length) return;
+    if (Object.keys(next).length) {
+      document.getElementById(`lf-${Object.keys(next)[0]}`)?.focus();
+      return;
+    }
     track('demo_requested', { offer_id: offer });
     track('lead_submitted', { role, capture_type: capture, offer_id: offer });
     window.location.assign(leadHandoffUrl({ email, company, role, captureType: capture, offer }));
@@ -71,19 +89,20 @@ export function LeadForm({ defaultOffer = 'walkthrough' }: { defaultOffer?: (typ
         </div>
       </div>
       <form className="form" onSubmit={submit} noValidate data-testid="lead-form">
+        <p className="note">All fields are required.</p>
         <div className="field">
           <label htmlFor="lf-email">Work email</label>
-          <input id="lf-email" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} aria-invalid={!!errors.email} data-ph-mask />
-          {errors.email && <span className="err">{errors.email}</span>}
+          <input id="lf-email" type="email" inputMode="email" autoComplete="email" required value={email} onChange={(e) => (setEmail(e.target.value), onFix('email', e.target.value))} onBlur={onBlur('email')} aria-invalid={!!errors.email} aria-describedby={errors.email ? 'lf-email-err' : undefined} data-ph-mask />
+          {errors.email && <span className="err" id="lf-email-err">{errors.email}</span>}
         </div>
         <div className="field">
           <label htmlFor="lf-company">Company</label>
-          <input id="lf-company" autoComplete="organization" value={company} onChange={(e) => setCompany(e.target.value)} aria-invalid={!!errors.company} data-ph-mask />
-          {errors.company && <span className="err">{errors.company}</span>}
+          <input id="lf-company" autoComplete="organization" required value={company} onChange={(e) => (setCompany(e.target.value), onFix('company', e.target.value))} onBlur={onBlur('company')} aria-invalid={!!errors.company} aria-describedby={errors.company ? 'lf-company-err' : undefined} data-ph-mask />
+          {errors.company && <span className="err" id="lf-company-err">{errors.company}</span>}
         </div>
         <div className="field">
           <label htmlFor="lf-role">Your role</label>
-          <select id="lf-role" value={role} onChange={(e) => setRole(e.target.value)} aria-invalid={!!errors.role}>
+          <select id="lf-role" required value={role} onChange={(e) => (setRole(e.target.value), onFix('role', e.target.value))} aria-invalid={!!errors.role} aria-describedby={errors.role ? 'lf-role-err' : undefined}>
             <option value="">Choose…</option>
             {ROLES.map(([v, l]) => (
               <option key={v} value={v}>
@@ -91,11 +110,11 @@ export function LeadForm({ defaultOffer = 'walkthrough' }: { defaultOffer?: (typ
               </option>
             ))}
           </select>
-          {errors.role && <span className="err">{errors.role}</span>}
+          {errors.role && <span className="err" id="lf-role-err">{errors.role}</span>}
         </div>
         <div className="field">
           <label htmlFor="lf-capture">What do you capture?</label>
-          <select id="lf-capture" value={capture} onChange={(e) => setCapture(e.target.value)} aria-invalid={!!errors.capture}>
+          <select id="lf-capture" required value={capture} onChange={(e) => (setCapture(e.target.value), onFix('capture', e.target.value))} aria-invalid={!!errors.capture} aria-describedby={errors.capture ? 'lf-capture-err' : undefined}>
             <option value="">Choose…</option>
             {CAPTURES.map(([v, l]) => (
               <option key={v} value={v}>
@@ -103,7 +122,7 @@ export function LeadForm({ defaultOffer = 'walkthrough' }: { defaultOffer?: (typ
               </option>
             ))}
           </select>
-          {errors.capture && <span className="err">{errors.capture}</span>}
+          {errors.capture && <span className="err" id="lf-capture-err">{errors.capture}</span>}
         </div>
         <button className="b primary lg" type="submit">
           Continue to SpatialSense

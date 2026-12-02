@@ -63,7 +63,8 @@ export function navigate(path: string, opts: { replace?: boolean } = {}): void {
   if (opts.replace) history.replaceState(history.state, '', href);
   else history.pushState({ inApp: true }, '', href);
   listeners.forEach((l) => l());
-  if (!target.hash) window.scrollTo({ top: 0 });
+  // site pages scroll inside .site, which is reused across routes: a new page opens at its top
+  if (!target.hash) for (const el of [window, document.querySelector('.site')]) el?.scrollTo({ top: 0, behavior: 'instant' });
 }
 
 /** Back one page when the previous entry is this site; otherwise (a direct link) to the gallery. */

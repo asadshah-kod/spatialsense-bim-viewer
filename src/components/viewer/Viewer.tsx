@@ -2,17 +2,23 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 
 import type { Sample } from '../../content/samples';
 import { BACKGROUNDS, BimViewerEngine } from '../../engine/fragments/BimViewerEngine';
-import { sizeBucket, elementBucket, track } from '../../growth/events';
+import { formatMetres, type MeasurePair } from '../../engine/fragments/DistanceMeasure';
+import { sizeBucket, elementBucket, sizeLimitProps, track } from '../../growth/events';
+import { SPATIALSENSE_FREE_TRIAL, spatialSenseUrl } from '../../growth/links';
 import { type HealthInputs, motionFromStats } from '../../growth/healthReport';
 import { QUALITY_LEVELS } from '../../engine/rendering/quality';
+import { isTyping, useEscape } from '../../hooks/keys';
+import { FULLSCREEN_EVENTS, fullscreenElement, fullscreenSupported, isIOS, isMobileDevice, modKey, toggleFullscreen } from '../../platform';
 import { EngineContext, useEngineEvent, useFrameStats } from '../../hooks/useEngine';
-import type { BackgroundId, NavTool, QualityLevel, SceneSource } from '../../types/scene';
+import type { BackgroundId, MeasurementState, NavTool, QualityLevel, SceneSource } from '../../types/scene';
+import { Fold } from '../common/Fold';
 import { Icon } from '../common/Icon';
 import { Inspector } from '../inspector/Inspector';
+import { useConsent } from '../site/ConsentBanner';
 import { LoadingVeil } from '../loading/LoadingVeil';
 import { PerfOverlay } from '../performance/PerfOverlay';
 import { BottomDock } from '../toolbar/BottomDock';
-import { exportCapture, type ProTool, ProToolGate, SceneReport, UseCasePrompt } from './GrowthPanels';
+import { brandMarkOn, exportCapture, markPromptSeen, setBrandMarkOn, type ProTool, ProToolGate, promptSeen, SceneReport, UseCasePrompt } from './GrowthPanels';
 import { TopBar } from './TopBar';
 
 interface Props {
@@ -28,6 +34,8 @@ interface Props {
   /** The load finished: on screen, or failed. Only successful opens belong in the session library. */
   onSettled?: (outcome: 'ready' | 'error', elementCount: number | null) => void;
   onPickFile: () => void;
+  /** Error recovery: open a gallery sample. */
+  onOpenSample: () => void;
   onThumbnail: (key: string, dataUrl: string) => void;
   onSceneFacts: (key: string, elementCount: number | null) => void;
   /** Set when viewing a gallery sample (enables the sample → product prompt). */
@@ -35,25 +43,42 @@ interface Props {
 }
 
 let hintShownThisSession = false;
+/** Measurements kept when leaving a model, restored when it is opened again this session. */
+const keptMeasurements = new Map<string, MeasurePair[]>();
 
-export function Viewer({ source, sourceKey, preview, dragging, onBack, onCancel, onLeave, onSettled, onPickFile, onThumbnail, onSceneFacts, sample }: Props) {
+/** `upsell`: the toast's quiet second line after an export (once per session). */
+type Toast = { msg: string; action?: { label: string; run: () => void }; upsell?: boolean };
+
+/** After-value prompts: one line, a "Try free" link to the trial (UTM placement = the moment). */
+const BRAND_PROMPTS = {
+  export: { text: 'Share it with your team in SpatialSense', href: spatialSenseUrl('export', SPATIALSENSE_FREE_TRIAL) },
+  measure: { text: 'Keep measurements with the model in SpatialSense', href: spatialSenseUrl('measure', SPATIALSENSE_FREE_TRIAL) },
+} as const;
+const tryFree = (placement: keyof typeof BRAND_PROMPTS) => track('upgrade_cta_clicked', { cta_id: `${placement}_try_free`, placement });
+
+export function Viewer({ source, sourceKey, preview, dragging, onBack, onCancel, onLeave, onSettled, onPickFile, onOpenSample, onThumbnail, onSceneFacts, sample }: Props) {
   const stageRef = useRef<HTMLDivElement>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   const [engine, setEngine] = useState<BimViewerEngine | null>(null);
+  const [markOn, setMarkOn] = useState(brandMarkOn);
   const [perfOpen, setPerfOpen] = useState(() => new URLSearchParams(location.search).has('perf'));
   const [inspectorOpen, setInspectorOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
-  const [toast, setToast] = useState<string | null>(null);
+  const [toast, setToast] = useState<Toast | null>(null);
   const [hint, setHint] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
   const [proTool, setProTool] = useState<ProTool | null>(null);
-  const [watermark, setWatermark] = useState(true);
+  /** Where the gate card opened from: it sits next to that control. */
+  const [gateFrom, setGateFrom] = useState<'top' | 'dock'>('dock');
+  const [measureNudge, setMeasureNudge] = useState(false);
   const motionRef = useRef<HealthInputs['motion']>(null);
   const posterMode = new URLSearchParams(location.search).get('poster') === '1';
   const [idle, setIdle] = useState(false);
   const [revealing, setRevealing] = useState(false);
 
+  const keyRef = useRef(sourceKey);
+  keyRef.current = sourceKey;
   // one engine per viewer session; scenes are swapped inside it
   useLayoutEffect(() => {
     const e = new BimViewerEngine(stageRef.current!);
@@ -62,6 +87,9 @@ export function Viewer({ source, sourceKey, preview, dragging, onBack, onCancel,
       (window as unknown as { __bimViewer?: BimViewerEngine }).__bimViewer = e;
     }
     return () => {
+      // leaving keeps this model's measurements for the session (restored when it is opened again)
+      const pairs = e.measurement.pairs;
+      if (pairs.length) keptMeasurements.set(keyRef.current, pairs);
       e.dispose();
       setEngine(null);
     };
@@ -80,6 +108,11 @@ export function Viewer({ source, sourceKey, preview, dragging, onBack, onCancel,
   const interactive = phase === 'ready';
   const lowStats = useFrameStats(engine, 1000, interactive);
   const measuring = measureEv?.enabled ?? false;
+  const [dockMenu, setDockMenu] = useState(false);
+  const lengths = measureEv?.lengths ?? [];
+  const coarse = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+  // one prompt at a time: the hint and the sample prompt wait until the cookie banner is answered
+  const consentPending = useConsent() === 'pending';
 
   // Controls step back when you're just looking (Photos/TV-style): fade out after 2.6 s of
   // no input, return instantly on any pointer, touch, wheel or key. Never while a panel is open.
@@ -152,7 +185,8 @@ export function Viewer({ source, sourceKey, preview, dragging, onBack, onCancel,
         gpu_tier: engine?.gpu.tier ?? null,
       });
     }
-    if (load.phase === 'error') track('file_load_failed', { ...base, reason_code: load.error?.reason ?? 'unknown' });
+    if (load.phase === 'error')
+      track('file_load_failed', { ...base, reason_code: load.error?.reason ?? 'unknown', ...(load.error?.sizeLimit ? sizeLimitProps(info.sizeBytes, isMobileDevice()) : {}) });
   }, [info, load, sample, engine]);
 
   const settledRef = useRef(onSettled);
@@ -199,29 +233,96 @@ export function Viewer({ source, sourceKey, preview, dragging, onBack, onCancel,
 
   // first-visit navigation hint
   useEffect(() => {
-    if (!interactive || hintShownThisSession) return;
+    if (!interactive || consentPending || hintShownThisSession) return;
     hintShownThisSession = true;
     setHint(true);
     const id = window.setTimeout(() => setHint(false), 7000);
     return () => window.clearTimeout(id);
-  }, [interactive]);
+  }, [interactive, consentPending]);
 
   const toastTimer = useRef(0);
-  const flash = useCallback((msg: string) => {
-    setToast(msg);
+  /** Confirmation toast; with an action (Undo, Copy) it stays 5 s, with the upsell line 7 s. */
+  const flash = useCallback((msg: string, action?: Toast['action'], upsell = false) => {
+    setToast({ msg, action, upsell });
     window.clearTimeout(toastTimer.current);
-    toastTimer.current = window.setTimeout(() => setToast(null), 1800);
+    toastTimer.current = window.setTimeout(() => setToast(null), upsell ? 7000 : action ? 5000 : 1800);
   }, []);
+
+  /**
+   * One prompt at a time: an after-value prompt shows only when no other card, prompt or the cookie
+   * banner is up, and only once per session (sessionStorage). When it can't show now, it waits for the next moment.
+   */
+  const consentRef = useRef(consentPending);
+  consentRef.current = consentPending;
+  const claimPrompt = useCallback((id: keyof typeof BRAND_PROMPTS): boolean => {
+    if (consentRef.current || promptSeen(`brand:${id}`)) return false;
+    if (rootRef.current?.querySelector('.pro-gate, .usecase, .help-card, .scene-report, .brand-hint, .more-pop, .top-menu, .error-card')) return false;
+    markPromptSeen(`brand:${id}`);
+    track('upgrade_prompt_viewed', { placement: id });
+    return true;
+  }, []);
+  const copyText = useCallback(
+    (text: string) => {
+      if (!navigator.clipboard) return flash("Couldn't copy");
+      void navigator.clipboard.writeText(text).then(
+        () => flash('Copied'),
+        () => flash("Couldn't copy"),
+      );
+    },
+    [flash],
+  );
+
+  // a finished measurement shows its value with Copy
+  const prevMeasure = useRef<MeasurementState | null>(null);
+  useEffect(() => {
+    const prev = prevMeasure.current;
+    prevMeasure.current = measureEv;
+    if (!prev?.pending || !measureEv || measureEv.pending || measureEv.lengths.length !== prev.lengths.length + 1) return;
+    const text = formatMetres(measureEv.lengths[measureEv.lengths.length - 1]!);
+    flash(`Distance ${text}`, { label: 'Copy', run: () => copyText(text) });
+    if (claimPrompt('measure')) setMeasureNudge(true);
+  }, [measureEv, flash, copyText, claimPrompt]);
+  // the hint belongs to the measuring tool: it leaves with it, and Esc closes it first
+  useEffect(() => {
+    if (!measuring) setMeasureNudge(false);
+  }, [measuring]);
+  useEscape(measureNudge, () => setMeasureNudge(false));
+
+  // deleting happens at once, with 5 s to undo (no confirm dialog)
+  const deleteMeasurement = useCallback(
+    (i: number) => {
+      const pair = engine?.measurement.remove(i);
+      if (!engine || !pair) return;
+      flash(`Deleted distance ${i + 1}`, { label: 'Undo', run: () => (engine.measurement.restore([pair], i), flash('Restored')) });
+    },
+    [engine, flash],
+  );
+  const clearMeasurements = useCallback(() => {
+    if (!engine) return;
+    const pairs = engine.measurement.pairs;
+    engine.measurement.clear();
+    if (pairs.length) flash(`Cleared ${pairs.length === 1 ? '1 measurement' : `${pairs.length} measurements`}`, { label: 'Undo', run: () => (engine.measurement.restore(pairs, 0), flash('Restored')) });
+  }, [engine, flash]);
+
+  // the measurements kept when this model was last open come back with it
+  useEffect(() => {
+    const kept = phase === 'ready' ? keptMeasurements.get(sourceKey) : undefined;
+    if (!engine || !kept) return;
+    keptMeasurements.delete(sourceKey);
+    engine.measurement.restore(kept);
+    flash(`Restored ${kept.length === 1 ? '1 measurement' : `${kept.length} measurements`}`);
+  }, [engine, phase, sourceKey, flash]);
 
   useEffect(() => {
-    const onFs = () => setFullscreen(document.fullscreenElement != null);
-    document.addEventListener('fullscreenchange', onFs);
-    return () => document.removeEventListener('fullscreenchange', onFs);
+    const onFs = () => setFullscreen(fullscreenElement() != null);
+    FULLSCREEN_EVENTS.forEach((ev) => document.addEventListener(ev, onFs));
+    return () => FULLSCREEN_EVENTS.forEach((ev) => document.removeEventListener(ev, onFs));
   }, []);
 
-  const toggleFullscreen = useCallback(() => {
-    if (document.fullscreenElement) void document.exitFullscreen();
-    else void rootRef.current?.requestFullscreen?.().catch(() => flash('Fullscreen is not available here'));
+  // iPhone Safari has no element full screen: the button is hidden and F does nothing there
+  const canFullscreen = fullscreenSupported();
+  const onToggleFullscreen = useCallback(() => {
+    void toggleFullscreen(rootRef.current).then((ok) => ok || flash('Full screen is not available here'));
   }, [flash]);
 
   const setQuality = useCallback(
@@ -232,25 +333,26 @@ export function Viewer({ source, sourceKey, preview, dragging, onBack, onCancel,
     [engine, flash],
   );
 
-  // keyboard shortcuts (fly keys WASD/QE/arrows are handled by the camera rig)
+  // Esc closes the top-most layer first (see useEscape); with none open it reaches the measuring tool
+  useEscape(helpOpen, () => setHelpOpen(false));
+  useEscape(inspectorOpen, () => setInspectorOpen(false));
+  useEscape(reportOpen, () => setReportOpen(false));
+  useEscape(!!proTool, () => setProTool(null));
+  useEscape(perfOpen, () => setPerfOpen(false));
+
+  // keyboard shortcuts (fly keys WASD/QE/arrows are handled by the camera rig; Ctrl/⌘+O by the app)
   useEffect(() => {
     if (!engine) return;
     const onKey = (e: KeyboardEvent) => {
-      const t = e.target as HTMLElement | null;
-      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
-      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (isTyping(e) || e.metaKey || e.ctrlKey || e.altKey) return;
       const k = e.key;
-      if (k === 'Escape' && loading) return stopLoad(onCancel);
-      if (k === 'Escape') {
-        setHelpOpen(false);
-        setInspectorOpen(false);
-        setReportOpen(false);
-        setProTool(null);
+      // nothing covers the load's progress or its error card: only Esc (cancel, or back) works then
+      if (loading || phase === 'error') {
+        if (k === 'Escape') stopLoad(loading ? onCancel : onLeave);
         return;
       }
       if (k === '?' || k === 'h' || k === 'H') return setHelpOpen((v) => !v);
-      if (k === 'F' && e.shiftKey) return toggleFullscreen();
-      if (k === 'f') return engine.fitScene();
+      if (k === 'f' || k === 'F') return e.shiftKey ? engine.fitScene() : canFullscreen ? onToggleFullscreen() : undefined;
       if (k === 'r') return engine.resetView();
       if (k === 'c') return engine.focusCenter();
       if (k === 'o') return engine.setTool('orbit');
@@ -271,7 +373,7 @@ export function Viewer({ source, sourceKey, preview, dragging, onBack, onCancel,
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [engine, loading, onBack, onCancel, stopLoad, setQuality, toggleFullscreen]);
+  }, [engine, loading, phase, onBack, onCancel, onLeave, stopLoad, setQuality, onToggleFullscreen, canFullscreen]);
 
   const isLight = background === 'studio';
 
@@ -287,7 +389,7 @@ export function Viewer({ source, sourceKey, preview, dragging, onBack, onCancel,
         <div ref={stageRef} className={`viewer-stage${revealing ? ' focus-in' : ''}`} onPointerDown={() => setHint(false)} />
         <div className="vignette" />
 
-        <LoadingVeil info={info} load={load} preview={preview} title={sample?.title} onRetry={onPickFile} onBack={onBack} onCancel={() => stopLoad(onCancel)} onLeave={() => stopLoad(onLeave)} />
+        <LoadingVeil info={info} load={load} preview={preview} title={sample?.title} onRetry={onPickFile} onSample={onOpenSample} onCancel={() => stopLoad(onCancel)} onLeave={() => stopLoad(onLeave)} />
 
         <TopBar
           title={sample?.title}
@@ -295,11 +397,10 @@ export function Viewer({ source, sourceKey, preview, dragging, onBack, onCancel,
           load={load}
           triangles={lowStats?.triangles ?? null}
           fullscreen={fullscreen}
-          perfOpen={perfOpen}
           inspectorOpen={inspectorOpen}
           onLibrary={onBack}
-          onToggleFullscreen={toggleFullscreen}
-          onTogglePerf={() => setPerfOpen((v) => !v)}
+          onOpenFile={onPickFile}
+          onToggleFullscreen={canFullscreen ? onToggleFullscreen : undefined}
           onToggleInspector={() => setInspectorOpen((v) => !v)}
           onHelp={() => setHelpOpen(true)}
           reportOpen={reportOpen}
@@ -308,7 +409,10 @@ export function Viewer({ source, sourceKey, preview, dragging, onBack, onCancel,
             setReportOpen((v) => !v);
             setInspectorOpen(false);
           }}
+          linkable={!!sample}
+          sharePressed={proTool === 'share'}
           onShare={() => {
+            setGateFrom('top');
             setProTool((t) => (t === 'share' ? null : 'share'));
             setReportOpen(false);
           }}
@@ -318,15 +422,16 @@ export function Viewer({ source, sourceKey, preview, dragging, onBack, onCancel,
           engine={engine}
           quality={quality}
           background={background}
-          inspectorOpen={inspectorOpen}
           onQuality={setQuality}
           onBackground={(b) => engine?.setBackground(b)}
-          onToggleInspector={() => setInspectorOpen((v) => !v)}
+          perfOpen={perfOpen}
+          onTogglePerf={() => setPerfOpen((v) => !v)}
           proTool={proTool}
-          onProTool={(t) => setProTool((cur) => (cur === t ? null : t))}
+          onProTool={(t) => {
+            setGateFrom('dock');
+            setProTool((cur) => (cur === t ? null : t));
+          }}
           captureEnabled={interactive}
-          watermark={watermark}
-          onToggleWatermark={() => setWatermark((v) => !v)}
           tool={tool}
           interactive={interactive}
           onTool={(t) => engine?.setTool(t)}
@@ -334,22 +439,31 @@ export function Viewer({ source, sourceKey, preview, dragging, onBack, onCancel,
           onFocus={() => engine?.focusCenter()}
           onReset={() => engine?.resetView()}
           measuring={measuring}
-          measurementCount={measureEv?.lengths.length ?? 0}
+          measurementCount={lengths.length}
           onMeasure={() => {
             engine?.measurement.setEnabled(!measuring);
             setHint(false);
           }}
-          onClearMeasurements={() => engine?.measurement.clear()}
+          onClearMeasurements={clearMeasurements}
+          onMenuChange={setDockMenu}
+          markOn={markOn}
+          onToggleMark={() => {
+            setBrandMarkOn(!markOn);
+            setMarkOn(!markOn);
+          }}
           onCapture={() => {
             if (!engine || !info) return;
-            void exportCapture(engine, info.name, watermark).then(() => flash(watermark ? 'Image saved · with SpatialSense mark' : 'Image saved'));
+            void exportCapture(engine, info.name, markOn).then(
+              (file) => (file ? flash(`Saved ${file}`, undefined, claimPrompt('export')) : flash("Couldn't save the image")),
+              () => flash("Couldn't save the image"),
+            );
           }}
         />
 
         {reportOpen && engine && info && load && (
           <SceneReport engine={engine} info={info} load={load} motion={motionRef.current} onClose={() => setReportOpen(false)} />
         )}
-        {proTool && <ProToolGate tool={proTool} onClose={() => setProTool(null)} />}
+        {proTool && <ProToolGate tool={proTool} atTop={gateFrom === 'top'} onClose={() => setProTool(null)} />}
         {sample && interactive && (
           <div className="scene-credit" data-testid="scene-credit">
             <b>{sample.title}</b> · {sample.credit.author} ·{' '}
@@ -358,89 +472,183 @@ export function Viewer({ source, sourceKey, preview, dragging, onBack, onCancel,
             </a>
           </div>
         )}
-        {sample && !posterMode && <UseCasePrompt sample={sample} active={interactive && !reportOpen} hidden={reportOpen || inspectorOpen || !!proTool || helpOpen} />}
+        {sample && !posterMode && <UseCasePrompt sample={sample} active={interactive && !reportOpen && !consentPending} hidden={reportOpen || inspectorOpen || !!proTool || helpOpen || measuring || dockMenu} />}
 
         <Inspector
           engine={engine}
           open={inspectorOpen}
           info={info}
           load={load}
+          lengths={lengths}
+          onCopy={copyText}
+          onDelete={deleteMeasurement}
           onClose={() => setInspectorOpen(false)}
         />
 
         {perfOpen && <PerfOverlay engine={engine} load={load} />}
 
         {measuring && (
-          <div className="nav-hint glass" role="status" data-testid="measure-hint">
+          <div className="nav-hint measure-hint glass" role="status" data-testid="measure-hint">
             <span className="item">
-              <Icon name="ruler" /> {measureEv?.pending ? 'Click the second point' : 'Click two points on the model'}
+              <Icon name="ruler" /> {coarse ? 'Tap' : 'Click'} {measureEv?.pending ? 'the second point' : 'two points on the model'}
             </span>
-            <span className="item">Snaps to corners, edges and faces</span>
-            <span className="item">Esc to {measureEv?.pending ? 'cancel' : 'stop'}</span>
-            <button className="icon-btn" style={{ width: 28, height: 28 }} onClick={() => engine?.measurement.setEnabled(false)} aria-label="Stop measuring">
+            <span className="item extra">Snaps to corners, edges and faces</span>
+            {lengths.length > 0 && <span className="item">{lengths.length} measured</span>}
+            {!coarse && <span className="item extra">Esc to {measureEv?.pending ? 'cancel' : 'stop'}</span>}
+            <button className="icon-btn" onClick={() => engine?.measurement.setEnabled(false)} aria-label="Stop measuring" data-tip="Stop measuring  Esc" data-tip-pos="top">
               <Icon name="close" />
             </button>
           </div>
         )}
 
+        {measureNudge && measuring && (
+          <div className="nav-hint brand-hint glass" role="complementary" aria-label="SpatialSense" data-testid="measure-nudge">
+            <span className="item">{BRAND_PROMPTS.measure.text}</span>
+            <button className="text-btn" onClick={() => setMeasureNudge(false)} data-testid="measure-nudge-not-now">
+              Not now
+            </button>
+            <a
+              className="toast-act"
+              href={BRAND_PROMPTS.measure.href}
+              target="_blank"
+              rel="noopener"
+              onClick={() => {
+                tryFree('measure');
+                setMeasureNudge(false);
+              }}
+            >
+              Try free
+            </a>
+          </div>
+        )}
+
         {hint && !measuring && (
           <div className="nav-hint glass" role="note">
-            <span className="item"><Icon name="mouse" /> Drag to orbit</span>
-            <span className="item"><Icon name="hand" /> Right-drag to pan</span>
-            <span className="item"><Icon name="zoom" /> Scroll or pinch to zoom</span>
-            <span className="item"><Icon name="focus" /> Double-click to focus</span>
-            <button className="icon-btn" style={{ width: 28, height: 28 }} onClick={() => setHint(false)} aria-label="Dismiss hint">
+            {coarse ? (
+              <>
+                <span className="item"><Icon name="hand" /> One finger to orbit</span>
+                <span className="item"><Icon name="zoom" /> Two fingers to pan and zoom</span>
+                <span className="item"><Icon name="focus" /> Double-tap to focus</span>
+              </>
+            ) : (
+              <>
+                <span className="item"><Icon name="mouse" /> Drag to orbit</span>
+                <span className="item"><Icon name="hand" /> Right-drag to pan</span>
+                <span className="item"><Icon name="zoom" /> Scroll or pinch to zoom</span>
+                <span className="item"><Icon name="focus" /> Double-click to focus</span>
+              </>
+            )}
+            <button className="icon-btn" onClick={() => setHint(false)} aria-label="Close hint" data-tip="Close" data-tip-pos="top">
               <Icon name="close" />
             </button>
           </div>
         )}
 
         {toast && (
-          <div className="toast glass" role="status">
-            <Icon name="check" /> {toast}
+          <div className={`toast glass${toast.upsell ? ' has-upsell' : ''}`} role="status" data-testid="toast">
+            <Icon name="check" /> {toast.msg}
+            {toast.action && (
+              <button
+                className="toast-act"
+                onClick={() => {
+                  setToast(null);
+                  toast.action!.run();
+                }}
+              >
+                {toast.action.label}
+              </button>
+            )}
+            {toast.upsell && (
+              <span className="toast-upsell" data-testid="export-upsell">
+                {BRAND_PROMPTS.export.text}
+                <a className="toast-act" href={BRAND_PROMPTS.export.href} target="_blank" rel="noopener" onClick={() => tryFree('export')}>
+                  Try free
+                </a>
+              </span>
+            )}
           </div>
         )}
 
         {dragging && <div className="drop-overlay">Drop to open a new model</div>}
 
-        {helpOpen && <HelpCard onClose={() => setHelpOpen(false)} />}
+        {helpOpen && <HelpCard touch={coarse} onClose={() => setHelpOpen(false)} />}
       </div>
     </EngineContext.Provider>
   );
 }
 
-function HelpCard({ onClose }: { onClose: () => void }) {
-  const rows: [string, string][] = [
-    ['Orbit', 'Left-drag'],
-    ['Pan', 'Right-drag · Shift-drag'],
-    ['Zoom', 'Scroll · pinch · Alt-drag'],
+function HelpCard({ touch, onClose }: { touch: boolean; onClose: () => void }) {
+  const mod = modKey();
+  // the seven most used first; the rest under "Show all"
+  const main: [string, string][] = touch
+    ? [
+        ['Orbit', 'One finger'],
+        ['Pan and zoom', 'Two fingers · pinch'],
+        ['Focus surface', 'Double-tap'],
+        ['Measure distance', 'Ruler, then tap two points'],
+        ['Fit model', 'Fit button'],
+        ['Open your file', 'More · Open your file'],
+        ['Close the top panel', 'Tap outside or ×'],
+      ]
+    : [
+        ['Orbit', 'Left-drag'],
+        ['Pan', 'Right-drag · Shift-drag'],
+        ['Zoom', 'Scroll · pinch · Alt-drag'],
+        ['Fit model', 'Shift F'],
+        ['Measure distance', 'M · Esc to stop'],
+        ['Open your file', `${mod} O`],
+        ['Close the top panel', 'Esc'],
+      ];
+  const rest: [string, string][] = [
     ['Focus surface', 'Double-click · C'],
     ['Fly', 'W A S D · Q E · arrows'],
     ['Fly faster', 'hold Shift'],
-    ['Fit model', 'F'],
     ['Reset camera', 'R'],
     ['Tools', 'O orbit · G pan · Z zoom'],
-    ['Measure distance', 'M · Esc to stop'],
     ['Quality', '1 – 4'],
     ['Background', 'B'],
     ['Performance overlay', 'P'],
     ['Model info', 'I'],
-    ['Fullscreen', 'Shift F'],
-    ['Library', 'Backspace'],
-    ['Close panels', 'Esc'],
-  ];
-  return (
-    <div className="help-card" onClick={onClose}>
-      <div className="glass" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Controls">
-        <h3>Controls</h3>
-        <div className="help-grid">
-          {rows.map(([a, b]) => (
-            <div key={a}>
-              <span>{a}</span>
-              <kbd>{b}</kbd>
-            </div>
-          ))}
+    ['Full screen', 'F'],
+    ['Controls', '?'],
+    ['Back', 'Backspace'],
+  ].filter(([a]) => a !== 'Full screen' || fullscreenSupported()) as [string, string][];
+  const grid = (rows: [string, string][]) => (
+    <div className="help-grid">
+      {rows.map(([a, b]) => (
+        <div key={a}>
+          <span>{a}</span>
+          <kbd>{b}</kbd>
         </div>
+      ))}
+    </div>
+  );
+  // nonmodal: the model stays usable underneath; a press anywhere outside the card closes it
+  useEffect(() => {
+    const close = (e: PointerEvent) => {
+      if (!(e.target as HTMLElement).closest('.help-card .glass, .top-menu')) onClose();
+    };
+    window.addEventListener('pointerdown', close);
+    return () => window.removeEventListener('pointerdown', close);
+  }, [onClose]);
+  return (
+    <div className="help-card">
+      <div className="glass" role="dialog" aria-modal="false" aria-label="Controls">
+        <header>
+          <h3>Controls</h3>
+          <button className="icon-btn" onClick={onClose} aria-label="Close controls" data-tip="Close  Esc" data-tip-pos="bottom-end">
+            <Icon name="close" />
+          </button>
+        </header>
+        {grid(main)}
+        <Fold label="Show all" openLabel="Show fewer">
+          {grid(rest)}
+        </Fold>
+        {isIOS() && (
+          <p className="help-ios" data-testid="help-ios-install">
+            <b>Add to Home Screen</b>: in Safari, tap Share, then Add to Home Screen. The viewer opens like an app.
+          </p>
+        )}
       </div>
     </div>
   );

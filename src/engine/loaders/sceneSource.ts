@@ -1,5 +1,6 @@
 import type { SceneSource } from '../../types/scene';
-import { checkSize, type FormatSpec, formatForName, schemaFromHeader, sniffMismatch, UnsupportedFormatError } from './formats';
+import { isMobileDevice } from '../../platform';
+import { checkSize, type FormatSpec, formatForName, schemaFromHeader, sizeLimitError, sniffMismatch, UnsupportedFormatError } from './formats';
 
 /** Enough of the STEP header to find FILE_SCHEMA, even after long FILE_DESCRIPTION blocks. */
 const HEAD_BYTES = 64 * 1024;
@@ -19,10 +20,11 @@ export function sourceSize(src: SceneSource): number | null {
 export async function resolveFormat(src: SceneSource): Promise<{ spec: FormatSpec; schema: string | null }> {
   const spec = formatForName(sourceName(src));
   if (src.kind === 'url') return { spec, schema: src.prebuilt?.schema ?? null };
-  checkSize(src.file.size);
+  checkSize(src.file.size, isMobileDevice());
   const head = new Uint8Array(await src.file.slice(0, HEAD_BYTES).arrayBuffer());
   const mismatch = sniffMismatch(spec, head);
-  if (mismatch) throw new UnsupportedFormatError(`This doesn't look like a valid ${spec.label} file`, mismatch);
+  // plain words up front; the technical reason waits behind "Show details"
+  if (mismatch) throw new UnsupportedFormatError(`This file couldn't be read as ${spec.label}`, 'It may have been renamed from another format, or be damaged. Try exporting it again as IFC from your BIM tool.', false, mismatch);
   return { spec, schema: schemaFromHeader(head) };
 }
 
@@ -91,9 +93,11 @@ export type LoadErrorReason =
   | 'schema_unknown'
   | 'conversion_failed'
   | 'converter_crashed'
+  | 'engine_unavailable'
   | 'empty_model'
   | 'no_geometry'
   | 'out_of_memory'
+  | 'size_limit'
   | 'network';
 
 /** A failure whose cause is already known (the converter worker, the facts read after loading). */
@@ -110,23 +114,24 @@ export interface LoadErrorCopy {
   title: string;
   hint?: string;
   reason: LoadErrorReason;
+  sizeLimit?: boolean;
+  /** Technical reason, shown only under "Show details". */
+  detail?: string;
 }
 
 const UNREADABLE = { title: "This IFC file couldn't be read", hint: 'The file looks damaged or incomplete. Try exporting it again from your BIM tool.' };
 
 /** Turn whatever the converter, the fragments worker or the network threw into words a person can act on. */
 export function describeLoadError(err: unknown): LoadErrorCopy {
-  if (err instanceof UnsupportedFormatError) return { title: err.title, hint: err.hint, reason: 'unsupported_format' };
+  if (err instanceof UnsupportedFormatError) return { title: err.title, hint: err.hint, reason: err.sizeLimit ? 'size_limit' : 'unsupported_format', sizeLimit: err.sizeLimit, detail: err.detail };
   const reason = err instanceof LoadFailure ? err.reason : reasonOf(err);
+  // conversion ran out of memory: the file is too big for this browser, so show the size card
+  if (reason === 'out_of_memory') return describeLoadError(sizeLimitError());
   switch (reason) {
     case 'network':
       return { title: "Couldn't download the model", hint: 'Check your connection and try again.', reason };
-    case 'out_of_memory':
-      return {
-        title: 'Not enough memory to open this model',
-        hint: 'Close other tabs and try again. SpatialSense converts large models once on the server and streams them.',
-        reason,
-      };
+    case 'engine_unavailable':
+      return { title: "The viewer couldn't start", hint: 'Part of the viewer did not load. Reload the page and try again.', reason };
     case 'no_geometry':
       return { title: 'This IFC has no 3D geometry', hint: 'It may hold only data (properties, schedules) or use geometry types the viewer does not read.', reason };
     default:

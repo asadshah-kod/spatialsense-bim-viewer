@@ -27,6 +27,8 @@ interface Viewport {
   onChange: (state: MeasurementState) => void;
 }
 
+export type MeasurePair = [THREE.Vector3, THREE.Vector3];
+
 interface Measurement {
   a: THREE.Vector3;
   b: THREE.Vector3;
@@ -90,6 +92,30 @@ export class DistanceMeasure {
   clear(): void {
     this.cancelDraft();
     for (const m of this.items.splice(0)) this.disposeMeasurement(m);
+    this.vp.requestRender();
+    this.emit();
+  }
+
+  /** Finished measurements as their two end points, oldest first (for Undo and for reopening a model). */
+  get pairs(): MeasurePair[] {
+    return this.items.map((m) => [m.a.clone(), m.b.clone()]);
+  }
+
+  /** Remove one finished measurement; returns its end points so it can be put back. */
+  remove(index: number): MeasurePair | null {
+    const [m] = this.items.splice(index, 1);
+    if (!m) return null;
+    this.disposeMeasurement(m);
+    this.vp.requestRender();
+    this.emit();
+    return [m.a, m.b];
+  }
+
+  /** Put measurements back at `at` (Undo), or after the others (reopening the model this session). */
+  restore(pairs: MeasurePair[], at = this.items.length): void {
+    if (!pairs.length) return;
+    this.items.splice(Math.min(at, this.items.length), 0, ...pairs.map(([a, b]) => this.buildMeasurement(a.clone(), b.clone())));
+    this.update();
     this.vp.requestRender();
     this.emit();
   }

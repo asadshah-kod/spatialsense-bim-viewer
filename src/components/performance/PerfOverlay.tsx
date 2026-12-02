@@ -4,8 +4,9 @@ import { formatCount } from '../../engine/loaders/formats';
 import type { BimViewerEngine } from '../../engine/fragments/BimViewerEngine';
 import { useFrameStats } from '../../hooks/useEngine';
 import type { LoadState } from '../../types/scene';
+import { Fold } from '../common/Fold';
 
-/** Discreet rendering-lab overlay. Polls at 4 Hz; its own state only. */
+/** Discreet rendering-lab overlay: five headline rows, the rest under "Show all". Polls at 4 Hz; its own state only. */
 export function PerfOverlay({ engine, load }: { engine: BimViewerEngine | null; load: LoadState | null }) {
   const s = useFrameStats(engine, 250);
   const history = useRef<number[]>([]);
@@ -49,17 +50,19 @@ export function PerfOverlay({ engine, load }: { engine: BimViewerEngine | null; 
       <canvas ref={canvas} className="spark" aria-hidden />
       <div className="row"><span>frame interval</span><span>{s?.idle ? '—' : ms(s?.frameIntervalMs)}</span></div>
       <div className="row"><span>p95 interval</span><span>{ms(s?.frameIntervalP95Ms)}</span></div>
-      <div className="row"><span>cpu submit</span><span>{ms(s?.cpuRenderMs)}</span></div>
       <div className="row"><span>triangles</span><span>{s ? `${formatCount(s.triangles)} (${s.triangles.toLocaleString()})` : '—'}</span></div>
       <div className="row"><span>draw calls</span><span>{s ? s.drawCalls.toLocaleString() : '—'}</span></div>
-      <div className="row"><span>resolution</span><span>{s ? `${s.drawingBuffer.width}×${s.drawingBuffer.height}` : '—'}</span></div>
-      <div className="row"><span>pixel ratio</span><span>{s ? `${s.drawingBuffer.pixelRatio.toFixed(2)}× · ${Math.round(s.resolutionScale * 100)}%` : "—"}</span></div>
       <div className="row"><span>first frame</span><span>{load?.firstLightMs != null ? `${(load.firstLightMs / 1000).toFixed(2)} s` : '—'}</span></div>
-      <div className="row"><span>fully ready</span><span>{load?.readyMs != null ? `${(load.readyMs / 1000).toFixed(2)} s` : '—'}</span></div>
-      <div className="row"><span>frames drawn</span><span>{s?.totalFramesRendered ?? 0}</span></div>
-      <div className="row"><span>gpu objects</span><span>{s ? `${s.textures} tex · ${s.geometries} geo` : '—'}</span></div>
-      <div className="row"><span>js heap</span><span>{s?.jsHeapMB != null ? `${Math.round(s.jsHeapMB)} MB` : 'n/a'}</span></div>
-      <div className="gpu">{engine?.gpu.renderer}</div>
+      <Fold label="Show all" openLabel="Show fewer">
+        <div className="row"><span>cpu submit</span><span>{ms(s?.cpuRenderMs)}</span></div>
+        <div className="row"><span>resolution</span><span>{s ? `${s.drawingBuffer.width}×${s.drawingBuffer.height}` : '—'}</span></div>
+        <div className="row"><span>pixel ratio</span><span>{s ? `${s.drawingBuffer.pixelRatio.toFixed(2)}× · ${Math.round(s.resolutionScale * 100)}%` : "—"}</span></div>
+        <div className="row"><span>fully ready</span><span>{load?.readyMs != null ? `${(load.readyMs / 1000).toFixed(2)} s` : '—'}</span></div>
+        <div className="row"><span>frames drawn</span><span>{s?.totalFramesRendered ?? 0}</span></div>
+        <div className="row"><span>gpu objects</span><span>{s ? `${s.textures} tex · ${s.geometries} geo` : '—'}</span></div>
+        <div className="row"><span>js heap</span><span>{s?.jsHeapMB != null ? `${Math.round(s.jsHeapMB)} MB` : 'n/a'}</span></div>
+        <div className="gpu">{engine?.gpu.renderer}</div>
+      </Fold>
     </div>
   );
 }

@@ -72,7 +72,7 @@ export function BlogPost({ post }: { post: Post }) {
         {post.image && <img className="post-hero" src={post.image} alt="" />}
         {sample && (
           <p className="post-try">
-            <button className="b primary" onClick={() => navigate(`/explore/${sample.id}`)}>
+            <button className="b ghost" onClick={() => navigate(`/explore/${sample.id}`)}>
               Open the {sample.title.toLowerCase()} in 3D <Icon name="arrowRight" />
             </button>
           </p>
@@ -95,6 +95,9 @@ export function BlogPost({ post }: { post: Post }) {
           <h2>Put your models to work.</h2>
           <p>Share models with anyone by link, overlay them on drone and laser captures of the site, and track issues and progress in one place.</p>
           <div className="row">
+            <a className="b ghost" href={spatialSenseUrl('blog', undefined, { post: post.slug })} onClick={() => track('upgrade_cta_clicked', { cta_id: 'blog_discover', placement: 'blog', sample_id: post.slug })}>
+              Discover SpatialSense
+            </a>
             {trial ? (
               <a className="b primary" href={trial} onClick={() => track('upgrade_cta_clicked', { cta_id: 'blog_trial', placement: 'blog', sample_id: post.slug })}>
                 Start a free trial <Icon name="arrowRight" />
@@ -104,9 +107,6 @@ export function BlogPost({ post }: { post: Post }) {
                 Get a walkthrough <Icon name="arrowRight" />
               </AppLink>
             )}
-            <a className="b ghost" href={spatialSenseUrl('blog', undefined, { post: post.slug })} onClick={() => track('upgrade_cta_clicked', { cta_id: 'blog_discover', placement: 'blog', sample_id: post.slug })}>
-              Discover SpatialSense
-            </a>
           </div>
         </aside>
         {related.length > 0 && (

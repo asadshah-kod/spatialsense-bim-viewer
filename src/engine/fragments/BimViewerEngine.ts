@@ -261,7 +261,9 @@ export class BimViewerEngine extends Emitter<EngineEvents> {
       // loading-fragments: the fragments worker parses the model and plans its tiles
       this.setPhase('loading-fragments');
       const modelId = `model-${++modelSeq}`;
-      const model = await this.call(this.fragments.load(bytes, { modelId, camera: this.camera }));
+      // a missing worker script would leave this load waiting forever: fail it with recovery instead
+      const workerMissing = prefetchFragmentsWorker().then((ok) => (ok ? new Promise<never>(() => {}) : Promise.reject(new LoadFailure('engine_unavailable'))));
+      const model = await this.call(Promise.race([this.fragments.load(bytes, { modelId, camera: this.camera }), workerMissing]));
       if (stale()) {
         this.releaseModel(modelId);
         return;

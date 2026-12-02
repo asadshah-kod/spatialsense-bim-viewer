@@ -5,9 +5,9 @@ import { POSTS } from '../content/blog';
 import { jsonLdFor, pageSeo } from '../content/seo';
 import { parseRoute, routePath } from '../router';
 import type { LoadState, SceneInfo } from '../types/scene';
-import { capturedEvents, elementBucket, sanitize, sizeBucket, track } from './events';
+import { capturedEvents, elementBucket, sanitize, sizeBucket, sizeLimitProps, track } from './events';
 import { buildHealthReport, shortGpu } from './healthReport';
-import { leadHandoffUrl, spatialSenseUrl } from './links';
+import { leadHandoffUrl, SIZE_LIMIT_SIGNUP_URL, spatialSenseUrl, trackSizeLimitSignup } from './links';
 
 describe('analytics privacy', () => {
   it('drops file names, paths, URLs, emails and unknown keys', () => {
@@ -191,5 +191,18 @@ describe('scene report', () => {
     expect(ids({ ...info, sizeBytes: 120 * 1048576 })[0]).toBe('server-conversion');
     // samples were converted at build time: their conversion time says nothing about this browser
     expect(ids({ ...info, prebuilt: true, conversionMs: 14_000 })).not.toContain('server-conversion');
+  });
+});
+
+describe('size card funnel', () => {
+  it('links to the free trial with size_limit and sends both events', () => {
+    const u = new URL(SIZE_LIMIT_SIGNUP_URL);
+    expect(u.origin + u.pathname).toBe('https://www.spatialsense.app/free-trial');
+    expect(u.searchParams.get('utm_medium')).toBe('size_limit');
+    track('file_load_failed', { reason_code: 'size_limit', format: 'ifc', ...sizeLimitProps(1.4 * 1073741824, false) });
+    expect(capturedEvents().at(-1)?.props).toMatchObject({ reason_code: 'size_limit', format: 'ifc', size_mb: 1434, device: 'desktop' });
+    expect(sizeLimitProps(150 * 1048576, true)).toEqual({ size_mb: 150, device: 'phone' });
+    trackSizeLimitSignup();
+    expect(capturedEvents().at(-1)).toMatchObject({ event: 'upgrade_cta_clicked', props: { cta_id: 'size_limit_signup', placement: 'size_limit' } });
   });
 });

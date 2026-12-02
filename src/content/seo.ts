@@ -1,4 +1,4 @@
-import { MAX_IFC_MB } from '../engine/loaders/formats';
+import { MAX_IFC_LABEL } from '../engine/loaders/formats';
 import type { Route } from '../router';
 import { POSTS, postBySlug } from './blog';
 import { CATEGORY_LABEL, type Sample, sampleById, visibleSamples } from './samples';
@@ -18,7 +18,7 @@ export function siteOrigin(env: string | undefined): string {
   return (env || DEFAULT_SITE_URL).replace(/\/+$/, '');
 }
 
-export const SITE_DESC = `Free online IFC viewer. Open IFC2X3, IFC4 and IFC4X3 models up to ${MAX_IFC_MB} MB in your browser and measure distances. Nothing to install; your file never leaves your device.`;
+export const SITE_DESC = `Free online IFC viewer. Open IFC2X3, IFC4 and IFC4X3 models up to ${MAX_IFC_LABEL} in your browser and measure distances. Nothing to install; your file never leaves your device.`;
 
 export interface PageSeo {
   title: string;
@@ -77,10 +77,10 @@ export function pageSeo(route: Route): PageSeo {
     case 'view':
       return {
         title: 'Open an IFC file online | SpatialSense BIM Viewer',
-        description: `Open an .ifc file up to ${MAX_IFC_MB} MB. It is converted and shown in your browser with web-ifc and That Open Fragments, and never uploaded.`,
+        description: `Open an .ifc file up to ${MAX_IFC_LABEL}. It is converted and shown in your browser with web-ifc and That Open Fragments, and never uploaded.`,
         image: '/posters/building-architecture.jpg',
         h1: 'Open an IFC model.',
-        lead: `IFC2X3, IFC4 and IFC4X3 files up to ${MAX_IFC_MB} MB. The file is converted and shown in this browser and never uploaded.`,
+        lead: `IFC2X3, IFC4 and IFC4X3 files up to ${MAX_IFC_LABEL}. The file is converted and shown in this browser and never uploaded.`,
         breadcrumbs: [HOME_CRUMB, { name: 'Open an IFC model', path: '/view' }],
       };
     case 'walkthrough':
@@ -135,7 +135,7 @@ function notFound(): PageSeo {
     title: 'Page not found | SpatialSense BIM Viewer',
     description: SITE_DESC,
     image: '/posters/building-architecture.jpg',
-    h1: 'Page not found.',
+    h1: 'Page not found',
     lead: 'Try the gallery, or open an IFC model from your computer.',
     breadcrumbs: [HOME_CRUMB],
   };
@@ -166,7 +166,7 @@ function softwareApplication(origin: string): JsonLd {
     offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
     featureList: [
       'Opens IFC2X3, IFC4 and IFC4X3 (.ifc) files',
-      `Files up to ${MAX_IFC_MB} MB, converted in the browser`,
+      `Files up to ${MAX_IFC_LABEL}, converted in the browser`,
       'Files never leave the device',
       'Distance measurement with snapping',
       'PNG export',
