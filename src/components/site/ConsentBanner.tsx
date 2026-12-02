@@ -1,6 +1,14 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 import { type Consent, getConsent, onConsentChange, setConsent } from '../../growth/analytics';
+import { PRIVACY_POLICY } from '../../growth/links';
+
+/** The visitor's cookie choice, live ('pending' while the banner is up: other prompts wait for it). */
+export function useConsent(): Consent {
+  const [consent, setState] = useState<Consent>(getConsent);
+  useEffect(() => onConsentChange(setState), []);
+  return consent;
+}
 
 /**
  * Small, non-blocking consent card (same words and behaviour as Splat Studio). Until a choice is
@@ -10,9 +18,8 @@ import { type Consent, getConsent, onConsentChange, setConsent } from '../../gro
  * published as `--consent-h`, so the page makes room instead of hiding under it (see site.css).
  */
 export function ConsentBanner() {
-  const [consent, setState] = useState<Consent>(getConsent);
+  const consent = useConsent();
   const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => onConsentChange(setState), []);
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
@@ -36,9 +43,12 @@ export function ConsentBanner() {
     <div ref={ref} className="consent glass" role="region" aria-label="Cookie consent" data-testid="consent">
       <p>
         <span className="long">
-          We use cookies and session recordings to understand how the viewer is used and make it better. Your 3D files are never recorded or uploaded.
+          We use cookies and session recordings to improve the viewer; your 3D files are never recorded or uploaded.
         </span>
-        <span className="short">We use cookies to improve the viewer.</span>
+        <span className="short">We use cookies to improve the viewer.</span>{' '}
+        <a href={PRIVACY_POLICY} target="_blank" rel="noopener" data-testid="consent-privacy">
+          Privacy policy
+        </a>
       </p>
       <div className="row">
         <button className="b ghost sm" onClick={() => setConsent(false)}>

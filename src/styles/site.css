@@ -253,6 +253,7 @@
 .field { display: grid; gap: 7px; }
 .field label { font-size: 13px; font-weight: 600; color: var(--fg-2); }
 .field input, .field select { min-width: 0; height: 46px; border-radius: 12px; border: 1px solid var(--line-2); background: var(--ink-0); color: var(--fg); font: inherit; padding: 0 14px; transition: border-color 180ms ease, box-shadow 180ms ease; }
+.field input, .field select { font-size: 16px; }
 .field input:focus, .field select:focus { outline: none; border-color: var(--brand); box-shadow: 0 0 0 3px rgba(48, 100, 255, 0.22); }
 .field .err { color: #ff7a8a; font-size: 12.5px; }
 .form .note { color: var(--fg-3); font-size: 12.5px; line-height: 1.5; margin: 0; }
@@ -481,7 +482,7 @@ body.poster-mode .usecase { display: none !important; }
 /* in the viewer: above the dock and the credit, and out of the way while a menu, card or panel is open */
 .viewer ~ .consent { bottom: calc(var(--dock-clear) + 48px); }
 @media (max-width: 640px), (max-height: 500px) { .viewer ~ .consent { left: 12px; right: 12px; border-radius: 16px; border-width: 1px; } }
-.viewer:has(.more-pop, .top-menu, .pro-gate, .usecase, .inspector.open, .scene-report, .help-card, .perf, .nav-hint) ~ .consent,
+.viewer:has(.more-pop, .top-menu, .pro-gate, .usecase, .inspector.open, .scene-report, .help-card, .perf, .nav-hint, .error-card, .has-upsell) ~ .consent,
 .site:has(.site-error) ~ .consent,
 .site-error ~ .consent { display: none; }
 
@@ -512,3 +513,8 @@ body.poster-mode .usecase { display: none !important; }
   .fineprint a, .explore-head p a, .scene-credit a { padding: 15px 0; }
   .usecase .btn { height: 44px; }
 }
+.consent a { color: var(--fg); text-decoration: underline; text-underline-offset: 2px; }
+.pro-gate b { margin-right: 30px; }
+.pro-gate .x { position: absolute; top: 8px; right: 8px; }
+.usecase .row { display: flex; flex-wrap: wrap; gap: 8px; }
+.usecase .row .btn { flex: 1 1 auto; justify-content: center; }

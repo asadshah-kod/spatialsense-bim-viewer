@@ -82,21 +82,35 @@ describe('IFC header sniffing', () => {
   });
 });
 
-describe('size cap (300 MB, as the SpatialSense unified viewer)', () => {
+describe('size cap (1 GB on computers, 100 MB on phones)', () => {
   it('allows exactly the cap and rejects one byte more, or an empty file', () => {
     expect(() => checkSize(MAX_IFC_BYTES)).not.toThrow();
-    expect(() => checkSize(MAX_IFC_BYTES + 1)).toThrow(/larger than 300 MB/);
+    expect(() => checkSize(MAX_IFC_BYTES + 1)).toThrow(/too big for the free viewer/);
     expect(() => checkSize(0)).toThrow(/empty/);
-    // phones get a lower cap with its own message; desktops keep the 300 MB one
-    expect(() => checkSize(150 * 1024 * 1024, true)).toThrow(/too large for this device/);
+    // phones get a lower cap; both show the same size card
+    expect(() => checkSize(150 * 1024 * 1024, true)).toThrow(/too big for the free viewer/);
+    // both caps carry the limit sentence and the sign-up flag; the empty-file error does not
+    const err = (b: number, m = false) => {
+      try {
+        checkSize(b, m);
+      } catch (e) {
+        return e as UnsupportedFormatError;
+      }
+    };
+    const hint = 'Files up to 1 GB open here on a computer (100 MB on phones and tablets). SpatialSense opens large files in full: try it free for 14 days.';
+    expect(MAX_IFC_BYTES).toBe(1024 * 1024 * 1024);
+    expect(err(MAX_IFC_BYTES + 1)).toMatchObject({ sizeLimit: true, title: 'This file is too big for the free viewer', hint });
+    expect(err(150 * 1024 * 1024, true)).toMatchObject({ sizeLimit: true, hint });
+    expect(describeLoadError(err(MAX_IFC_BYTES + 1))).toMatchObject({ sizeLimit: true, reason: 'size_limit' });
+    expect(err(0)?.sizeLimit).toBe(false);
     expect(() => checkSize(150 * 1024 * 1024)).not.toThrow();
-    expect(() => checkSize(MAX_IFC_BYTES + 1, true)).toThrow(/larger than 300 MB/);
+    expect(() => checkSize(MAX_IFC_BYTES + 1, true)).toThrow(/too big for the free viewer/);
   });
 
   it('is checked before a single byte of the file is read', async () => {
     let read = false;
     const file = { name: 'huge.ifc', size: MAX_IFC_BYTES + 1, slice: () => ((read = true), new Blob()) } as unknown as File;
-    await expect(resolveFormat({ kind: 'file', file })).rejects.toThrow(/300 MB/);
+    await expect(resolveFormat({ kind: 'file', file })).rejects.toThrow(/too big for the free viewer/);
     expect(read).toBe(false);
   });
 
@@ -104,7 +118,7 @@ describe('size cap (300 MB, as the SpatialSense unified viewer)', () => {
     const file = new File([ifcHeader('IFC2X3')], 'house.ifc');
     await expect(resolveFormat({ kind: 'file', file })).resolves.toMatchObject({ schema: 'IFC2X3' });
     const renamed = new File([bytes('not a model')], 'renamed.ifc');
-    await expect(resolveFormat({ kind: 'file', file: renamed })).rejects.toThrow(/valid IFC/);
+    await expect(resolveFormat({ kind: 'file', file: renamed })).rejects.toThrow(/couldn't be read as IFC/);
   });
 });
 
@@ -112,8 +126,9 @@ describe('errors and formatting', () => {
   it('turns failures into actionable messages', () => {
     expect(describeLoadError(new Error('HTTP 404 fetching /x.frag')).title).toMatch(/download/);
     expect(describeLoadError(new Error('HTTP 404 fetching /x.frag')).reason).toBe('network');
-    expect(describeLoadError(new RangeError('Array buffer allocation failed'))).toMatchObject({ reason: 'out_of_memory' });
-    expect(describeLoadError(new RangeError('Array buffer allocation failed')).title).toMatch(/memory/);
+    // running out of memory while converting shows the size card
+    expect(describeLoadError(new RangeError('Array buffer allocation failed'))).toMatchObject({ reason: 'size_limit', sizeLimit: true, title: 'This file is too big for the free viewer' });
+    expect(describeLoadError(new LoadFailure('out_of_memory'))).toMatchObject({ reason: 'size_limit', sizeLimit: true });
     expect(describeLoadError(new LoadFailure('no_geometry')).title).toMatch(/no 3D geometry/);
   });
 

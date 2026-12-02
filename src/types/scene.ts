@@ -65,7 +65,7 @@ export interface LoadState {
   /** ms from start to `ready`. */
   readyMs: number | null;
   /** Plain words for the person, plus an allow-listed reason code for analytics. */
-  error: { title: string; hint?: string; reason: string } | null;
+  error: { title: string; hint?: string; reason: string; sizeLimit?: boolean; detail?: string } | null;
 }
 
 export type QualityLevel = 'performance' | 'balanced' | 'quality' | 'ultra';

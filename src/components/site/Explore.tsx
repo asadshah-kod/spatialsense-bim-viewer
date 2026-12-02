@@ -3,6 +3,7 @@ import { useEffect } from 'react';
 import { CATEGORY_LABEL, internalSamplesEnabled, SAMPLES, visibleSamples } from '../../content/samples';
 import { formatBytes, formatCount } from '../../engine/loaders/formats';
 import { track } from '../../growth/events';
+import { emailLinkHref } from '../../growth/links';
 import type { LibraryEntry } from '../../hooks/useSceneLibrary';
 import type { SceneSource } from '../../types/scene';
 import { Gallery } from './Gallery';
@@ -45,7 +46,12 @@ export function Explore({ library, onOpenLocal, onOpenFile }: { library: Library
         <Gallery samples={samples} placement="gallery" onFilter={(c) => track('sample_gallery_viewed', { category_filter: c })} />
         <p className="mosaic-foot">
           <span>Models are shown under their authors' licences.</span>
-          <AppLink to="/credits">Model credits and licences</AppLink>
+          <span style={{ display: 'flex', gap: 16, flexWrap: 'wrap' }}>
+            <a href={emailLinkHref(location.href)} onClick={() => track('upgrade_cta_clicked', { cta_id: 'email_link', placement: 'gallery' })} data-testid="gallery-email-link">
+              Email me this link
+            </a>
+            <AppLink to="/credits">Model credits and licences</AppLink>
+          </span>
         </p>
 
         {localEntries.length > 0 && (

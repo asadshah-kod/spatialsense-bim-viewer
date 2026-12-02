@@ -20,9 +20,11 @@ export const FORMATS: FormatSpec[] = [
   },
 ];
 
-/** Same cap as the SpatialSense unified viewer for anonymous use (ANON_MAX_SIZE_MB). */
-export const MAX_IFC_MB = 300;
+/** Computers: 1 GB, shared by all six SpatialSense free viewers. */
+export const MAX_IFC_MB = 1024;
 export const MAX_IFC_BYTES = MAX_IFC_MB * 1024 * 1024;
+/** How the cap reads in copy. */
+export const MAX_IFC_LABEL = '1 GB';
 /** Phones and tablets: conversion holds several copies of the model in memory, so the cap is lower. */
 // ponytail: one fixed phone cap; read navigator.deviceMemory if big tablets need more
 export const MAX_IFC_MOBILE_MB = 100;
@@ -61,11 +63,17 @@ const KNOWN_UNSUPPORTED: Record<string, { title: string; hint: string }> = {
 export class UnsupportedFormatError extends Error {
   readonly title: string;
   readonly hint: string;
-  constructor(title: string, hint: string) {
+  /** Over the viewer's size cap: shown with a SpatialSense sign-up button. */
+  readonly sizeLimit: boolean;
+  /** Technical reason, shown only under "Show details". */
+  readonly detail?: string;
+  constructor(title: string, hint: string, sizeLimit = false, detail?: string) {
     super(title);
     this.name = 'UnsupportedFormatError';
     this.title = title;
     this.hint = hint;
+    this.sizeLimit = sizeLimit;
+    this.detail = detail;
   }
 }
 
@@ -89,21 +97,21 @@ export function formatForName(name: string): FormatSpec {
   );
 }
 
+export const SIZE_LIMIT_TITLE = 'This file is too big for the free viewer';
+
 /** Checked before a single byte is read: the whole file is held in memory for conversion. */
 export function checkSize(bytes: number, mobile = false): void {
   if (bytes === 0) throw new UnsupportedFormatError('This file is empty', `Choose a different file. ${OPENS}`);
-  if (mobile && bytes > MAX_IFC_MOBILE_MB * 1024 * 1024 && bytes <= MAX_IFC_BYTES) {
-    throw new UnsupportedFormatError(
-      'This IFC is too large for this device',
-      `Phones and tablets open IFC files up to ${MAX_IFC_MOBILE_MB} MB. Open it on a computer (up to ${MAX_IFC_MB} MB).`,
-    );
-  }
-  if (bytes > MAX_IFC_BYTES) {
-    throw new UnsupportedFormatError(
-      `This IFC is larger than ${MAX_IFC_MB} MB`,
-      `Files up to ${MAX_IFC_MB} MB open in the browser. SpatialSense converts larger models once on the server and streams them.`,
-    );
-  }
+  if (bytes > MAX_IFC_BYTES || (mobile && bytes > MAX_IFC_MOBILE_MB * 1024 * 1024)) throw sizeLimitError();
+}
+
+/** The size card: over the cap, or the in-browser conversion ran out of memory. */
+export function sizeLimitError(): UnsupportedFormatError {
+  return new UnsupportedFormatError(
+    SIZE_LIMIT_TITLE,
+    `Files up to ${MAX_IFC_LABEL} open here on a computer (${MAX_IFC_MOBILE_MB} MB on phones and tablets). SpatialSense opens large files in full: try it free for 14 days.`,
+    true,
+  );
 }
 
 export function supportedExtensionsLabel(): string {

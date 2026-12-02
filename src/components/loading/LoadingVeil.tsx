@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 
+import { useEscape } from '../../hooks/keys';
 import { formatBytes, schemaLabel } from '../../engine/loaders/formats';
+import { SIZE_LIMIT_SIGNUP_URL, trackSizeLimitSignup } from '../../growth/links';
 import type { LoadPhase, LoadState, SceneInfo } from '../../types/scene';
 import { Icon } from '../common/Icon';
 
@@ -54,6 +56,8 @@ export function LoadingVeil({ info, load, preview, title, onRetry, onSample, onC
   const phase = load?.phase ?? 'idle';
   const visible = phase !== 'idle' && phase !== 'ready';
   const [details, setDetails] = useState(false);
+  // Esc leaves an error card, like Back
+  useEscape(phase === 'error', onLeave);
   const [now, setNow] = useState(() => performance.now());
   useEffect(() => {
     if (!visible || phase === 'error' || !details) return;
@@ -76,8 +80,9 @@ export function LoadingVeil({ info, load, preview, title, onRetry, onSample, onC
       <div className="veil2-bg">{preview && <img src={preview} alt="" style={{ viewTransitionName: 'scene-media' }} />}</div>
 
       {phase === 'error' && load?.error ? (
-        <div className="veil2-center error-card" role="alert">
-          <p className="veil2-kicker">{meta || 'Couldn’t open this model'}</p>
+        // a limit is not a failure: neutral status, not an alert. The kicker keeps the visitor's file name.
+        <div className="veil2-center error-card" role={load.error.sizeLimit ? 'status' : 'alert'} data-testid="error-card">
+          <p className="veil2-kicker">{[name, info?.sizeBytes ? formatBytes(info.sizeBytes) : null].filter(Boolean).join(' · ') || 'Couldn’t open this model'}</p>
           <h2 className="veil2-title">{load.error.title}</h2>
           {load.error.hint && <p className="veil2-hint">{load.error.hint}</p>}
           {/* recovery, the primary last */}
@@ -85,13 +90,38 @@ export function LoadingVeil({ info, load, preview, title, onRetry, onSample, onC
             <button className="btn" onClick={onLeave} data-testid="error-back">
               Back
             </button>
-            <button className="btn" onClick={onSample} data-testid="error-sample">
-              Open a sample
-            </button>
-            <button className="btn primary" onClick={onRetry} data-testid="error-retry">
-              Try another file
-            </button>
+            {load.error.sizeLimit ? (
+              <>
+                <button className="btn" onClick={onRetry} data-testid="error-retry">
+                  Try another file
+                </button>
+                <a className="btn primary" href={SIZE_LIMIT_SIGNUP_URL} target="_blank" rel="noopener" onClick={trackSizeLimitSignup} data-testid="size-limit-signup">
+                  Sign up for SpatialSense
+                </a>
+              </>
+            ) : (
+              <>
+                <button className="btn" onClick={onSample} data-testid="error-sample">
+                  Open a sample
+                </button>
+                <button className="btn primary" onClick={onRetry} data-testid="error-retry">
+                  Try another file
+                </button>
+              </>
+            )}
           </div>
+          {!load.error.sizeLimit && (
+            <>
+              <button className="veil2-more" onClick={() => setDetails((v) => !v)} aria-expanded={details}>
+                {details ? 'Hide details' : 'Show details'}
+              </button>
+              {details && (
+                <p className="veil2-status" data-testid="error-details">
+                  {load.error.detail ? `${load.error.detail} ` : ''}Error code: {load.error.reason}
+                </p>
+              )}
+            </>
+          )}
         </div>
       ) : (
         <div className="veil2-center" role="status" aria-live="polite">

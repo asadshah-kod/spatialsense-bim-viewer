@@ -11,8 +11,9 @@ import { postBySlug } from './content/blog';
 import { HERO_SAMPLE_ID, sampleById } from './content/samples';
 import { jsonLdFor, pageSeo, siteOrigin } from './content/seo';
 import { scheduleEngineWarmup } from './engine/fragments/warmup';
-import { ACCEPT_ATTRIBUTE, checkSize, formatForName, MAX_IFC_MB, UnsupportedFormatError } from './engine/loaders/formats';
-import { sizeBucket, track } from './growth/events';
+import { ACCEPT_ATTRIBUTE, checkSize, formatForName, MAX_IFC_LABEL, UnsupportedFormatError } from './engine/loaders/formats';
+import { sizeBucket, sizeLimitProps, track } from './growth/events';
+import { SIZE_LIMIT_SIGNUP_URL, trackSizeLimitSignup } from './growth/links';
 import { useFileDrop } from './hooks/useFileDrop';
 import { isTyping, useEscape } from './hooks/keys';
 import { keyFor, useSceneLibrary } from './hooks/useSceneLibrary';
@@ -26,7 +27,7 @@ export function App() {
   const route = useRoute();
   const library = useSceneLibrary();
   const [local, setLocal] = useState<{ source: SceneSource; key: string } | null>(null);
-  const [siteError, setSiteError] = useState<{ title: string; hint?: string } | null>(null);
+  const [siteError, setSiteError] = useState<SiteErrorInfo | null>(null);
   const picker = useRef<HTMLInputElement>(null);
   const { settle, update } = library;
 
@@ -42,6 +43,7 @@ export function App() {
   const openFiles = useCallback(
     (files: File[], how: 'drop' | 'browse') => {
       let firstError: UnsupportedFormatError | null = null;
+      let firstFile: File | null = null;
       for (const file of files) {
         try {
           const spec = formatForName(file.name);
@@ -50,12 +52,19 @@ export function App() {
           openLocal({ kind: 'file', file });
           return;
         } catch (e) {
-          if (e instanceof UnsupportedFormatError && !firstError) firstError = e;
+          if (e instanceof UnsupportedFormatError && !firstError) {
+            firstError = e;
+            firstFile = file;
+          }
         }
       }
-      track('file_load_failed', { reason_code: 'unsupported_format', source: how });
+      if (firstError?.sizeLimit && firstFile) {
+        track('file_load_failed', { reason_code: 'size_limit', source: how, format: 'ifc', ...sizeLimitProps(firstFile.size, isMobileDevice()) });
+      } else {
+        track('file_load_failed', { reason_code: 'unsupported_format', source: how });
+      }
       // shown over the current page; an open model stays open (Back dismisses it)
-      setSiteError(firstError ? { title: firstError.title, hint: firstError.hint } : { title: "That file can't be opened" });
+      setSiteError(firstError ? { title: firstError.title, hint: firstError.hint, sizeLimit: firstError.sizeLimit, file: firstFile?.name } : { title: "That file can't be opened", file: files[0]?.name });
     },
     [openLocal],
   );
@@ -196,7 +205,7 @@ function SitePage({
   onOpenSample: () => void;
   onDismissError: () => void;
   dragging: boolean;
-  error: { title: string; hint?: string } | null;
+  error: SiteErrorInfo | null;
   route: Route;
 }) {
   // landing pages warm the IFC engine in idle time, so the first file opens without a cold start
@@ -219,26 +228,43 @@ function SitePage({
   );
 }
 
-/** Unsupported file: names the format, then Back (dismiss, stay where you were), Open a sample, Try another file. */
-function SiteError({ error, onOpenFile, onOpenSample, onDismiss }: { error: { title: string; hint?: string }; onOpenFile: () => void; onOpenSample: () => void; onDismiss: () => void }) {
+type SiteErrorInfo = { title: string; hint?: string; sizeLimit?: boolean; file?: string };
+
+/** Unsupported file: names the file and the format, then Back (dismiss, stay where you were), Open a sample, Try another file. */
+function SiteError({ error, onOpenFile, onOpenSample, onDismiss }: { error: SiteErrorInfo; onOpenFile: () => void; onOpenSample: () => void; onDismiss: () => void }) {
   useEscape(true, onDismiss);
-  // over the page, not in its flow: the hero would cover it, and it must not push the page down
+  // over the page, not in its flow: the hero would cover it, and it must not push the page down.
+  // The size limit is not a failure: an info icon and a polite status, not a warning.
   return (
-    <div className="drop-error site-error" role="alert" data-testid="site-error">
-      <Icon name="alert" />
+    <div className="drop-error site-error" role={error.sizeLimit ? 'status' : 'alert'} data-testid="site-error">
+      <Icon name={error.sizeLimit ? 'info' : 'alert'} />
       <div>
+        {error.file && <small className="site-error-file">{error.file}</small>}
         <b>{error.title}</b>
         {error.hint && <span>{error.hint}</span>}
         <div className="row">
           <button className="b ghost sm" onClick={onDismiss} data-testid="site-error-back">
             Back
           </button>
-          <button className="b ghost sm" onClick={onOpenSample}>
-            Open a sample
-          </button>
-          <button className="b primary sm" onClick={onOpenFile}>
-            Try another file
-          </button>
+          {error.sizeLimit ? (
+            <>
+              <button className="b ghost sm" onClick={onOpenFile}>
+                Try another file
+              </button>
+              <a className="b primary sm" href={SIZE_LIMIT_SIGNUP_URL} target="_blank" rel="noopener" onClick={trackSizeLimitSignup} data-testid="size-limit-signup">
+                Sign up for SpatialSense
+              </a>
+            </>
+          ) : (
+            <>
+              <button className="b ghost sm" onClick={onOpenSample}>
+                Open a sample
+              </button>
+              <button className="b primary sm" onClick={onOpenFile}>
+                Try another file
+              </button>
+            </>
+          )}
         </div>
       </div>
     </div>
@@ -252,7 +278,7 @@ function OpenModel({ onOpenFile }: { onOpenFile: () => void }) {
       <div className="site-wrap">
         <section className="sect" style={{ paddingTop: 80 }}>
           <h2>Open an IFC model.</h2>
-          <p className="lede">IFC2X3, IFC4 and IFC4X3 files up to {MAX_IFC_MB} MB. The file is converted and shown in this browser and never uploaded.</p>
+          <p className="lede">IFC2X3, IFC4 and IFC4X3 files up to {MAX_IFC_LABEL}. The file is converted and shown in this browser and never uploaded.</p>
           <button className="b primary" style={{ marginTop: 24 }} onClick={onOpenFile}>
             Open your file
           </button>
@@ -301,8 +327,8 @@ class ErrorBoundary extends Component<{ children: ReactNode }, { error: Error | 
       <div className="site" role="alert">
         <div className="site-wrap">
           <section className="sect" style={{ paddingTop: 100 }}>
-            <h2>Something went wrong.</h2>
-            <p className="lede">The viewer hit an unexpected error. Your files were not uploaded anywhere. Reload to try again.</p>
+            <h2>The viewer stopped working.</h2>
+            <p className="lede">A part of the page failed to draw. Your files were not uploaded anywhere. Reload to try again.</p>
             <button className="b primary" style={{ marginTop: 24 }} onClick={() => location.assign('/')}>
               Reload
             </button>

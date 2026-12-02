@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 import { HERO_SAMPLE_ID, SAMPLES, type Sample, visibleSamples } from '../../content/samples';
-import { MAX_IFC_MB } from '../../engine/loaders/formats';
+import { MAX_IFC_LABEL } from '../../engine/loaders/formats';
 import { track } from '../../growth/events';
 import { spatialSenseUrl } from '../../growth/links';
 import { navigate, navigateWithTransition } from '../../router';
@@ -135,7 +135,7 @@ export function Home({ onOpenFile }: { onOpenFile: () => void }) {
         <Reveal className="facts3">
           <div>
             <h3>Opens in your browser</h3>
-            <p>IFC2X3, IFC4 and IFC4X3, up to {MAX_IFC_MB} MB. Drop a .ifc file anywhere on this page.</p>
+            <p>IFC2X3, IFC4 and IFC4X3, up to {MAX_IFC_LABEL} on a computer. Drop a .ifc file anywhere on this page.</p>
           </div>
           <div>
             <h3>Stays on your device</h3>

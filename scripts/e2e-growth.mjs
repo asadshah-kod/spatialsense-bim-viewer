@@ -255,7 +255,7 @@ const pillHref = await page.locator('[data-testid=pro-gate] a').getAttribute('hr
 const ph = pillHref ? new URL(pillHref) : null;
 check(
   'share pill: last in the top bar, opens the Share gate with the Splat Viewer CTA',
-  pillLast === 'topbar-share' && /^Share this model with your team/.test(pillGate) && /Try it in SpatialSense/.test(pillGate) && ph?.origin + ph?.pathname === 'https://www.spatialsense.app/' && ph?.searchParams.get('tool') === 'share',
+  pillLast === 'topbar-share' && /^Share this model with your team/.test(pillGate) && /Start 14-day free trial/.test(pillGate) && ph?.origin + ph?.pathname === 'https://www.spatialsense.app/free-trial' && ph?.searchParams.get('tool') === 'share',
   `${pillGate.split('\n')[0]} → ${pillHref}`,
 );
 await page.screenshot({ path: path.join(SHOTS, '27-viewer-share-pill.png') });
@@ -276,7 +276,7 @@ const shareHref = await shareGate.locator('a').getAttribute('href').catch(() => 
 const su = shareHref ? new URL(shareHref) : null;
 check(
   'share gate: base copy, Splat Viewer CTA tagged with the tool',
-  /^Share this model with your team/.test(shareText) && /send a link stakeholders can open on any device, with access control and comments/.test(shareText) && /Try it in SpatialSense/.test(shareText) && su?.pathname === '/' && su.searchParams.get('tool') === 'share' && su.searchParams.get('utm_medium') === 'pro_tool',
+  /^Share this model with your team/.test(shareText) && /send a link stakeholders can open on any device, with access control and comments/.test(shareText) && /Start 14-day free trial/.test(shareText) && su?.pathname === '/free-trial' && su.searchParams.get('tool') === 'share' && su.searchParams.get('utm_medium') === 'pro_tool',
   shareText.split('\n').slice(0, 2).join(' / '),
 );
 await page.screenshot({ path: path.join(SHOTS, '18b-viewer-share-gate.png') });

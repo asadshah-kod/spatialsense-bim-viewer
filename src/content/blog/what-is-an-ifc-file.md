@@ -46,7 +46,7 @@ Not sure whether you have an IFC at all? Read our guide to [BIM file formats](/b
 
 ## Common problems
 
-- **"This doesn't look like a valid IFC file."** The file must start with `ISO-10303-21;`. A renamed `.rvt` or a zipped `.ifczip` won't open until it is exported or unzipped.
+- **"This file couldn't be read as IFC."** The file must start with `ISO-10303-21;`. A renamed `.rvt` or a zipped `.ifczip` won't open until it is exported or unzipped.
 - **Missing elements.** Some exports leave out categories or use geometry types a converter can't read. Check the export settings in your authoring tool.
 - **Very large files.** Big federated models take time and memory to convert in a browser on every open.
 

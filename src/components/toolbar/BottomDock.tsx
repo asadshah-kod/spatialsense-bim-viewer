@@ -22,8 +22,6 @@ interface Props {
   proTool: ProTool | null;
   onProTool: (t: ProTool) => void;
   captureEnabled: boolean;
-  watermark: boolean;
-  onToggleWatermark: () => void;
   onCapture: () => void;
   tool: NavTool;
   interactive: boolean;
@@ -44,7 +42,7 @@ interface Props {
  * SpatialSense tools and View options. Rarely used settings live in View options; rendering
  * quality and the performance overlay start folded under "Advanced".
  */
-export function BottomDock({ engine, quality, background, onQuality, onBackground, perfOpen, onTogglePerf, proTool, onProTool, captureEnabled, watermark, onToggleWatermark, onCapture, tool, interactive, onTool, onFit, onFocus, onReset, measuring, measurementCount, onMeasure, onClearMeasurements, onMenuChange }: Props) {
+export function BottomDock({ engine, quality, background, onQuality, onBackground, perfOpen, onTogglePerf, proTool, onProTool, captureEnabled, onCapture, tool, interactive, onTool, onFit, onFocus, onReset, measuring, measurementCount, onMeasure, onClearMeasurements, onMenuChange }: Props) {
   const [menu, setMenu] = useState<'pro' | 'more' | null>(null);
   const toggle = (m: 'pro' | 'more') => setMenu((cur) => (cur === m ? null : m));
   useEffect(() => {
@@ -105,9 +103,6 @@ export function BottomDock({ engine, quality, background, onQuality, onBackgroun
             <button className="item" role="menuitem" disabled={!interactive} onClick={pick(onFocus)}>
               <Icon name="focus" /> Focus centre <kbd>C</kbd>
             </button>
-            <button className="item" role="menuitemcheckbox" aria-checked={watermark} onClick={onToggleWatermark}>
-              <Icon name="camera" /> {watermark ? 'Saved images: with SpatialSense mark' : 'Saved images: no mark'}
-            </button>
             {measurementCount > 0 && (
               <button className="item" role="menuitem" onClick={pick(onClearMeasurements)} data-testid="measure-clear">
                 <Icon name="close" /> Clear {measurementCount === 1 ? 'measurement' : `all ${measurementCount} measurements`}
@@ -163,7 +158,7 @@ export function BottomDock({ engine, quality, background, onQuality, onBackgroun
           </button>
         </div>
         <div className="group" aria-label="Save and more">
-          <button className="icon-btn" disabled={!captureEnabled} onClick={onCapture} data-tip={watermark ? 'Save image (with SpatialSense mark)' : 'Save image'} data-tip-pos="top" aria-label="Save image" data-testid="capture-button">
+          <button className="icon-btn" disabled={!captureEnabled} onClick={onCapture} data-tip="Save image" data-tip-pos="top" aria-label="Save image" data-testid="capture-button">
             <Icon name="camera" />
           </button>
           <button className="icon-btn" aria-pressed={menu === 'pro' || !!proTool} aria-haspopup="menu" onClick={() => toggle('pro')} data-tip="Share, model tree, 2D, storeys…" data-tip-pos="top" aria-label="SpatialSense tools" data-testid="pro-menu">

@@ -18,7 +18,9 @@ export type GrowthEvent =
   | 'upgrade_cta_clicked'
   | 'demo_requested'
   | 'lead_submitted'
-  | 'capture_exported';
+  | 'capture_exported'
+  | 'upgrade_prompt_viewed'
+  | 'app_installed';
 
 type Primitive = string | number | boolean | null;
 export type EventProps = Record<string, Primitive>;
@@ -26,7 +28,7 @@ export type EventProps = Record<string, Primitive>;
 const ALLOWED_KEYS = new Set([
   'page', 'entry', 'category_filter', 'sample_id', 'category', 'format', 'size_bucket', 'element_bucket',
   'schema', 'source', 'first_light_ms', 'conversion_ms', 'gpu_tier', 'reason_code', 'recommendations', 'cta_id',
-  'placement', 'offer_id', 'role', 'capture_type', 'watermark', 'quality', 'tool',
+  'placement', 'offer_id', 'role', 'capture_type', 'watermark', 'branded', 'quality', 'tool', 'size_mb', 'device',
 ]);
 
 const FILE_EXT = /\.(ifc|ifczip|ifcxml|frag|rvt|rfa|dwg|dxf|nwd|nwc|skp|fbx|las|laz|e57|pcd|ply|splat|spz|rad|glb|gltf|obj|zip|json|png|jpe?g|webp)$/i;
@@ -35,6 +37,11 @@ export function sizeBucket(bytes: number | null | undefined): string {
   if (bytes == null) return 'unknown';
   const mb = bytes / 1048576;
   return mb < 10 ? '<10MB' : mb < 100 ? '<100MB' : mb < 1024 ? '<1GB' : '>=1GB';
+}
+
+/** Extra props on file_load_failed when the size card shows. */
+export function sizeLimitProps(bytes: number | null | undefined, mobile: boolean): EventProps {
+  return { size_mb: bytes == null ? null : Math.round(bytes / 1048576), device: mobile ? 'phone' : 'desktop' };
 }
 
 /** Elements with geometry in the model. */

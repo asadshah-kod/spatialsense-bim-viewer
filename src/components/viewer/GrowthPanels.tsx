@@ -38,7 +38,7 @@ export function SceneReport({
       <div className="scroll-body">
         <header>
           <h3>Scene report</h3>
-          <button className="icon-btn" onClick={onClose} aria-label="Close scene report">
+          <button className="icon-btn" onClick={onClose} aria-label="Close scene report" data-tip="Close  Esc" data-tip-pos="bottom-end">
             <Icon name="close" />
           </button>
         </header>
@@ -93,37 +93,60 @@ function Facts({ facts }: { facts: { label: string; value: string }[] }) {
   );
 }
 
-const seenPrompts = new Set<string>();
+/** Prompts shown (or dismissed) this session never come back in it (no nagging). Storage may be blocked: then memory only. */
+const shownPrompts = new Set<string>();
+export function promptSeen(id: string): boolean {
+  try {
+    if (sessionStorage.getItem(`ss-prompt:${id}`)) return true;
+  } catch {
+    /* blocked storage */
+  }
+  return shownPrompts.has(id);
+}
+export function markPromptSeen(id: string): void {
+  shownPrompts.add(id);
+  try {
+    sessionStorage.setItem(`ss-prompt:${id}`, '1');
+  } catch {
+    /* blocked storage */
+  }
+}
 
 /** Sample → product bridge: appears after ~20 s of active exploring, once per sample per session. */
 export function UseCasePrompt({ sample, active, hidden = false, delayMs = 20000 }: { sample: Sample; active: boolean; hidden?: boolean; delayMs?: number }) {
   const [show, setShow] = useState(false);
+  const key = `usecase:${sample.id}`;
   useEffect(() => {
-    if (!active || seenPrompts.has(sample.id)) return;
+    if (!active || promptSeen(key)) return;
     const id = window.setTimeout(() => {
-      seenPrompts.add(sample.id);
+      markPromptSeen(key);
       setShow(true);
     }, delayMs);
     return () => window.clearTimeout(id);
-  }, [active, sample.id, delayMs]);
+  }, [active, key, delayMs]);
   useEscape(show && !hidden, () => setShow(false));
   if (!show || hidden) return null;
   return (
-    <div className="usecase glass" role="complementary" data-testid="usecase-prompt">
-      <button className="icon-btn x" onClick={() => setShow(false)} aria-label="Dismiss">
+    <div className="usecase glass" role="complementary" aria-label={sample.useCase.headline} data-testid="usecase-prompt">
+      <button className="icon-btn x" onClick={() => setShow(false)} aria-label="Close" data-tip="Close  Esc" data-tip-pos="bottom-end">
         <Icon name="close" />
       </button>
       <b>{sample.useCase.headline}</b>
       <p>{sample.useCase.body}</p>
-      <a
-        className="btn primary"
-        href={spatialSenseUrl('sample_prompt', undefined, { sample: sample.id })}
-        target="_blank"
-        rel="noopener"
-        onClick={() => track('upgrade_cta_clicked', { cta_id: 'usecase', placement: 'sample_prompt', sample_id: sample.id })}
-      >
-        {sample.useCase.cta} <Icon name="arrowRight" />
-      </a>
+      <div className="row">
+        <button className="btn" onClick={() => setShow(false)} data-testid="usecase-not-now">
+          Not now
+        </button>
+        <a
+          className="btn primary"
+          href={spatialSenseUrl('sample_prompt', undefined, { sample: sample.id })}
+          target="_blank"
+          rel="noopener"
+          onClick={() => track('upgrade_cta_clicked', { cta_id: 'usecase', placement: 'sample_prompt', sample_id: sample.id })}
+        >
+          {sample.useCase.cta} <Icon name="arrowRight" />
+        </a>
+      </div>
     </div>
   );
 }
@@ -144,23 +167,31 @@ export const PRO_TOOLS: { id: ProTool; icon: IconName; label: string; title: str
   { id: 'select', icon: 'focus', label: 'Select', title: 'Select', body: 'Pick an object, X-ray the rest and find it in the model tree in SpatialSense.' },
 ];
 
-/** Gate button: Share mirrors the Splat Viewer's gate (SpatialSense home); the BIM tools go to the free trial. */
+/** Gate button: the same in all six viewers, the free trial named as one. */
+export const GATE_TRIAL_LINE = 'Try SpatialSense free for 14 days.';
 export function gateCta(tool: ProTool): { label: string; href: string } {
-  return tool === 'share'
-    ? { label: 'Try it in SpatialSense', href: spatialSenseUrl('pro_tool', undefined, { tool }) }
-    : { label: 'Sign up for free today', href: spatialSenseUrl('pro_tool', SPATIALSENSE_FREE_TRIAL, { tool }) };
+  return { label: 'Start 14-day free trial', href: spatialSenseUrl('pro_tool', SPATIALSENSE_FREE_TRIAL, { tool }) };
 }
 
-/** The gate card opens next to the control that opened it: under the Share pill, or above the dock. */
+/**
+ * The gate card opens next to the control that opened it: under the Share pill, or above the dock.
+ * Nonmodal (the model stays usable); it only ever opens on a click of a gated tool, so it never nags,
+ * and every such click opens it again (it answers the click).
+ */
 export function ProToolGate({ tool, atTop = false, onClose }: { tool: ProTool; atTop?: boolean; onClose: () => void }) {
   const t = PRO_TOOLS.find((p) => p.id === tool)!;
   const cta = gateCta(tool);
   return (
-    <div className={`pro-gate glass${atTop ? ' at-top' : ''}`} role="dialog" aria-label={t.title} data-testid="pro-gate">
+    <div className={`pro-gate glass${atTop ? ' at-top' : ''}`} role="dialog" aria-modal="false" aria-label={t.title} data-testid="pro-gate">
+      <button className="icon-btn x" onClick={onClose} aria-label="Close" data-tip="Close  Esc" data-tip-pos="bottom-end" data-testid="pro-gate-close">
+        <Icon name="close" />
+      </button>
       <b>{t.title}</b>
-      <p>{t.body}</p>
+      <p>
+        {t.body} {GATE_TRIAL_LINE}
+      </p>
       <div className="row">
-        <button className="btn sm" onClick={onClose}>
+        <button className="btn sm" onClick={onClose} data-testid="pro-gate-not-now">
           Not now
         </button>
         <a
@@ -177,45 +208,29 @@ export function ProToolGate({ tool, atTop = false, onClose }: { tool: ProTool; a
   );
 }
 
-/** PNG export of the current view, with a tasteful optional attribution mark. Resolves to the saved file's name. */
-export async function exportCapture(engine: BimViewerEngine, sceneName: string, watermark: boolean): Promise<string | null> {
+/** The mark on every saved image: small text, bottom-right (same words in all six viewers). */
+export const BRAND_MARK = 'Made with SpatialSense · spatialsense.app';
+/** About 1.4% of the image height, never under 11 px. */
+export const markFontPx = (imageHeight: number) => Math.max(11, Math.round(imageHeight * 0.014));
+
+/** PNG export of the current view, with the SpatialSense mark. Resolves to the saved file's name. */
+export async function exportCapture(engine: BimViewerEngine, sceneName: string): Promise<string | null> {
   const frame = engine.captureFrame();
   const ctx = frame.getContext('2d')!;
-  if (watermark) {
-    const logo = await loadImage('/brand/spatialsense-logo.svg');
-    const scale = frame.width / 1600;
-    const h = Math.round(26 * Math.max(1, scale));
-    const w = Math.round(h * 5.75);
-    const pad = Math.round(22 * Math.max(1, scale));
-    ctx.fillStyle = 'rgba(4,6,11,0.55)';
-    const boxW = w + pad * 1.2;
-    const boxH = h + pad * 0.9;
-    roundRect(ctx, frame.width - boxW - pad, frame.height - boxH - pad, boxW, boxH, boxH / 2);
-    ctx.fill();
-    ctx.drawImage(logo, frame.width - w - pad * 1.6, frame.height - h - pad * 1.45, w, h);
-  }
+  const px = markFontPx(frame.height);
+  ctx.save();
+  ctx.font = `500 ${px}px ${getComputedStyle(document.documentElement).getPropertyValue('--font').trim() || 'system-ui, sans-serif'}`;
+  ctx.textAlign = 'right';
+  ctx.textBaseline = 'alphabetic';
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.7)';
+  ctx.shadowColor = 'rgba(0, 0, 0, 0.55)';
+  ctx.shadowBlur = Math.round(px * 0.5);
+  ctx.shadowOffsetY = Math.max(1, Math.round(px * 0.08));
+  ctx.fillText(BRAND_MARK, frame.width - px * 1.2, frame.height - px * 1.2);
+  ctx.restore();
   const blob = await new Promise<Blob | null>((r) => frame.toBlob(r, 'image/png'));
   if (!blob) return null;
   const name = saveBlob(blob, `${sceneName.replace(/\.[a-z0-9]+$/i, '') || 'scene'}-spatialsense.png`);
-  track('capture_exported', { watermark });
+  track('capture_exported', { branded: true });
   return name;
-}
-
-function loadImage(src: string): Promise<HTMLImageElement> {
-  return new Promise((resolve, reject) => {
-    const img = new Image();
-    img.onload = () => resolve(img);
-    img.onerror = reject;
-    img.src = src;
-  });
-}
-
-function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
-  ctx.beginPath();
-  ctx.moveTo(x + r, y);
-  ctx.arcTo(x + w, y, x + w, y + h, r);
-  ctx.arcTo(x + w, y + h, x, y + h, r);
-  ctx.arcTo(x, y + h, x, y, r);
-  ctx.arcTo(x, y, x + w, y, r);
-  ctx.closePath();
 }

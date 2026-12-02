@@ -415,7 +415,7 @@ for (const t of tools) {
   const cta = await gate.locator('a').innerText().catch(() => '');
   const u = href ? new URL(href) : null;
   // Share mirrors the Splat Viewer's gate (SpatialSense home); the BIM tools go to the free trial
-  const want = t === 'share' ? { cta: /Try it in SpatialSense/, path: '/' } : { cta: /Sign up for free today/, path: '/free-trial' };
+  const want = { cta: /Start 14-day free trial/, path: '/free-trial' };
   const ok = !!title && want.cta.test(cta) && u?.pathname === want.path && u.searchParams.get('utm_source') === 'bim_viewer' && u.searchParams.get('tool') === t;
   gateResults.push(`${t}:${ok ? title : 'FAIL'}`);
     await gate.locator('button', { hasText: 'Not now' }).click().catch(() => {});

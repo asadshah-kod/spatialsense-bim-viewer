@@ -3,20 +3,22 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import type { Sample } from '../../content/samples';
 import { BACKGROUNDS, BimViewerEngine } from '../../engine/fragments/BimViewerEngine';
 import { formatMetres, type MeasurePair } from '../../engine/fragments/DistanceMeasure';
-import { sizeBucket, elementBucket, track } from '../../growth/events';
+import { sizeBucket, elementBucket, sizeLimitProps, track } from '../../growth/events';
+import { SPATIALSENSE_FREE_TRIAL, spatialSenseUrl } from '../../growth/links';
 import { type HealthInputs, motionFromStats } from '../../growth/healthReport';
 import { QUALITY_LEVELS } from '../../engine/rendering/quality';
 import { isTyping, useEscape } from '../../hooks/keys';
-import { FULLSCREEN_EVENTS, fullscreenElement, fullscreenSupported, modKey, toggleFullscreen } from '../../platform';
+import { FULLSCREEN_EVENTS, fullscreenElement, fullscreenSupported, isIOS, isMobileDevice, modKey, toggleFullscreen } from '../../platform';
 import { EngineContext, useEngineEvent, useFrameStats } from '../../hooks/useEngine';
 import type { BackgroundId, MeasurementState, NavTool, QualityLevel, SceneSource } from '../../types/scene';
 import { Fold } from '../common/Fold';
 import { Icon } from '../common/Icon';
 import { Inspector } from '../inspector/Inspector';
+import { useConsent } from '../site/ConsentBanner';
 import { LoadingVeil } from '../loading/LoadingVeil';
 import { PerfOverlay } from '../performance/PerfOverlay';
 import { BottomDock } from '../toolbar/BottomDock';
-import { exportCapture, type ProTool, ProToolGate, SceneReport, UseCasePrompt } from './GrowthPanels';
+import { exportCapture, markPromptSeen, type ProTool, ProToolGate, promptSeen, SceneReport, UseCasePrompt } from './GrowthPanels';
 import { TopBar } from './TopBar';
 
 interface Props {
@@ -44,7 +46,15 @@ let hintShownThisSession = false;
 /** Measurements kept when leaving a model, restored when it is opened again this session. */
 const keptMeasurements = new Map<string, MeasurePair[]>();
 
-type Toast = { msg: string; action?: { label: string; run: () => void } };
+/** `upsell`: the toast's quiet second line after an export (once per session). */
+type Toast = { msg: string; action?: { label: string; run: () => void }; upsell?: boolean };
+
+/** After-value prompts: one line, a "Try free" link to the trial (UTM placement = the moment). */
+const BRAND_PROMPTS = {
+  export: { text: 'Share it with your team in SpatialSense', href: spatialSenseUrl('export', SPATIALSENSE_FREE_TRIAL) },
+  measure: { text: 'Keep measurements with the model in SpatialSense', href: spatialSenseUrl('measure', SPATIALSENSE_FREE_TRIAL) },
+} as const;
+const tryFree = (placement: keyof typeof BRAND_PROMPTS) => track('upgrade_cta_clicked', { cta_id: `${placement}_try_free`, placement });
 
 export function Viewer({ source, sourceKey, preview, dragging, onBack, onCancel, onLeave, onSettled, onPickFile, onOpenSample, onThumbnail, onSceneFacts, sample }: Props) {
   const stageRef = useRef<HTMLDivElement>(null);
@@ -60,7 +70,7 @@ export function Viewer({ source, sourceKey, preview, dragging, onBack, onCancel,
   const [proTool, setProTool] = useState<ProTool | null>(null);
   /** Where the gate card opened from: it sits next to that control. */
   const [gateFrom, setGateFrom] = useState<'top' | 'dock'>('dock');
-  const [watermark, setWatermark] = useState(true);
+  const [measureNudge, setMeasureNudge] = useState(false);
   const motionRef = useRef<HealthInputs['motion']>(null);
   const posterMode = new URLSearchParams(location.search).get('poster') === '1';
   const [idle, setIdle] = useState(false);
@@ -100,6 +110,8 @@ export function Viewer({ source, sourceKey, preview, dragging, onBack, onCancel,
   const [dockMenu, setDockMenu] = useState(false);
   const lengths = measureEv?.lengths ?? [];
   const coarse = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+  // one prompt at a time: the hint and the sample prompt wait until the cookie banner is answered
+  const consentPending = useConsent() === 'pending';
 
   // Controls step back when you're just looking (Photos/TV-style): fade out after 2.6 s of
   // no input, return instantly on any pointer, touch, wheel or key. Never while a panel is open.
@@ -172,7 +184,8 @@ export function Viewer({ source, sourceKey, preview, dragging, onBack, onCancel,
         gpu_tier: engine?.gpu.tier ?? null,
       });
     }
-    if (load.phase === 'error') track('file_load_failed', { ...base, reason_code: load.error?.reason ?? 'unknown' });
+    if (load.phase === 'error')
+      track('file_load_failed', { ...base, reason_code: load.error?.reason ?? 'unknown', ...(load.error?.sizeLimit ? sizeLimitProps(info.sizeBytes, isMobileDevice()) : {}) });
   }, [info, load, sample, engine]);
 
   const settledRef = useRef(onSettled);
@@ -219,19 +232,33 @@ export function Viewer({ source, sourceKey, preview, dragging, onBack, onCancel,
 
   // first-visit navigation hint
   useEffect(() => {
-    if (!interactive || hintShownThisSession) return;
+    if (!interactive || consentPending || hintShownThisSession) return;
     hintShownThisSession = true;
     setHint(true);
     const id = window.setTimeout(() => setHint(false), 7000);
     return () => window.clearTimeout(id);
-  }, [interactive]);
+  }, [interactive, consentPending]);
 
   const toastTimer = useRef(0);
-  /** Confirmation toast; with an action (Undo, Copy) it stays 5 s. */
-  const flash = useCallback((msg: string, action?: Toast['action']) => {
-    setToast({ msg, action });
+  /** Confirmation toast; with an action (Undo, Copy) it stays 5 s, with the upsell line 7 s. */
+  const flash = useCallback((msg: string, action?: Toast['action'], upsell = false) => {
+    setToast({ msg, action, upsell });
     window.clearTimeout(toastTimer.current);
-    toastTimer.current = window.setTimeout(() => setToast(null), action ? 5000 : 1800);
+    toastTimer.current = window.setTimeout(() => setToast(null), upsell ? 7000 : action ? 5000 : 1800);
+  }, []);
+
+  /**
+   * One prompt at a time: an after-value prompt shows only when no other card, prompt or the cookie
+   * banner is up, and only once per session (sessionStorage). When it can't show now, it waits for the next moment.
+   */
+  const consentRef = useRef(consentPending);
+  consentRef.current = consentPending;
+  const claimPrompt = useCallback((id: keyof typeof BRAND_PROMPTS): boolean => {
+    if (consentRef.current || promptSeen(`brand:${id}`)) return false;
+    if (rootRef.current?.querySelector('.pro-gate, .usecase, .help-card, .scene-report, .brand-hint, .more-pop, .top-menu, .error-card')) return false;
+    markPromptSeen(`brand:${id}`);
+    track('upgrade_prompt_viewed', { placement: id });
+    return true;
   }, []);
   const copyText = useCallback(
     (text: string) => {
@@ -252,7 +279,13 @@ export function Viewer({ source, sourceKey, preview, dragging, onBack, onCancel,
     if (!prev?.pending || !measureEv || measureEv.pending || measureEv.lengths.length !== prev.lengths.length + 1) return;
     const text = formatMetres(measureEv.lengths[measureEv.lengths.length - 1]!);
     flash(`Distance ${text}`, { label: 'Copy', run: () => copyText(text) });
-  }, [measureEv, flash, copyText]);
+    if (claimPrompt('measure')) setMeasureNudge(true);
+  }, [measureEv, flash, copyText, claimPrompt]);
+  // the hint belongs to the measuring tool: it leaves with it, and Esc closes it first
+  useEffect(() => {
+    if (!measuring) setMeasureNudge(false);
+  }, [measuring]);
+  useEscape(measureNudge, () => setMeasureNudge(false));
 
   // deleting happens at once, with 5 s to undo (no confirm dialog)
   const deleteMeasurement = useCallback(
@@ -375,6 +408,7 @@ export function Viewer({ source, sourceKey, preview, dragging, onBack, onCancel,
             setReportOpen((v) => !v);
             setInspectorOpen(false);
           }}
+          linkable={!!sample}
           sharePressed={proTool === 'share'}
           onShare={() => {
             setGateFrom('top');
@@ -397,8 +431,6 @@ export function Viewer({ source, sourceKey, preview, dragging, onBack, onCancel,
             setProTool((cur) => (cur === t ? null : t));
           }}
           captureEnabled={interactive}
-          watermark={watermark}
-          onToggleWatermark={() => setWatermark((v) => !v)}
           tool={tool}
           interactive={interactive}
           onTool={(t) => engine?.setTool(t)}
@@ -415,7 +447,10 @@ export function Viewer({ source, sourceKey, preview, dragging, onBack, onCancel,
           onMenuChange={setDockMenu}
           onCapture={() => {
             if (!engine || !info) return;
-            void exportCapture(engine, info.name, watermark).then((file) => flash(file ? `Saved ${file}` : "Couldn't save the image"), () => flash("Couldn't save the image"));
+            void exportCapture(engine, info.name).then(
+              (file) => (file ? flash(`Saved ${file}`, undefined, claimPrompt('export')) : flash("Couldn't save the image")),
+              () => flash("Couldn't save the image"),
+            );
           }}
         />
 
@@ -431,7 +466,7 @@ export function Viewer({ source, sourceKey, preview, dragging, onBack, onCancel,
             </a>
           </div>
         )}
-        {sample && !posterMode && <UseCasePrompt sample={sample} active={interactive && !reportOpen} hidden={reportOpen || inspectorOpen || !!proTool || helpOpen || measuring || dockMenu} />}
+        {sample && !posterMode && <UseCasePrompt sample={sample} active={interactive && !reportOpen && !consentPending} hidden={reportOpen || inspectorOpen || !!proTool || helpOpen || measuring || dockMenu} />}
 
         <Inspector
           engine={engine}
@@ -454,9 +489,30 @@ export function Viewer({ source, sourceKey, preview, dragging, onBack, onCancel,
             <span className="item extra">Snaps to corners, edges and faces</span>
             {lengths.length > 0 && <span className="item">{lengths.length} measured</span>}
             {!coarse && <span className="item extra">Esc to {measureEv?.pending ? 'cancel' : 'stop'}</span>}
-            <button className="icon-btn" onClick={() => engine?.measurement.setEnabled(false)} aria-label="Stop measuring">
+            <button className="icon-btn" onClick={() => engine?.measurement.setEnabled(false)} aria-label="Stop measuring" data-tip="Stop measuring  Esc" data-tip-pos="top">
               <Icon name="close" />
             </button>
+          </div>
+        )}
+
+        {measureNudge && measuring && (
+          <div className="nav-hint brand-hint glass" role="complementary" aria-label="SpatialSense" data-testid="measure-nudge">
+            <span className="item">{BRAND_PROMPTS.measure.text}</span>
+            <button className="text-btn" onClick={() => setMeasureNudge(false)} data-testid="measure-nudge-not-now">
+              Not now
+            </button>
+            <a
+              className="toast-act"
+              href={BRAND_PROMPTS.measure.href}
+              target="_blank"
+              rel="noopener"
+              onClick={() => {
+                tryFree('measure');
+                setMeasureNudge(false);
+              }}
+            >
+              Try free
+            </a>
           </div>
         )}
 
@@ -476,14 +532,14 @@ export function Viewer({ source, sourceKey, preview, dragging, onBack, onCancel,
                 <span className="item"><Icon name="focus" /> Double-click to focus</span>
               </>
             )}
-            <button className="icon-btn" onClick={() => setHint(false)} aria-label="Dismiss hint">
+            <button className="icon-btn" onClick={() => setHint(false)} aria-label="Close hint" data-tip="Close" data-tip-pos="top">
               <Icon name="close" />
             </button>
           </div>
         )}
 
         {toast && (
-          <div className="toast glass" role="status" data-testid="toast">
+          <div className={`toast glass${toast.upsell ? ' has-upsell' : ''}`} role="status" data-testid="toast">
             <Icon name="check" /> {toast.msg}
             {toast.action && (
               <button
@@ -495,6 +551,14 @@ export function Viewer({ source, sourceKey, preview, dragging, onBack, onCancel,
               >
                 {toast.action.label}
               </button>
+            )}
+            {toast.upsell && (
+              <span className="toast-upsell" data-testid="export-upsell">
+                {BRAND_PROMPTS.export.text}
+                <a className="toast-act" href={BRAND_PROMPTS.export.href} target="_blank" rel="noopener" onClick={() => tryFree('export')}>
+                  Try free
+                </a>
+              </span>
             )}
           </div>
         )}
@@ -553,12 +617,20 @@ function HelpCard({ touch, onClose }: { touch: boolean; onClose: () => void }) {
       ))}
     </div>
   );
+  // nonmodal: the model stays usable underneath; a press anywhere outside the card closes it
+  useEffect(() => {
+    const close = (e: PointerEvent) => {
+      if (!(e.target as HTMLElement).closest('.help-card .glass, .top-menu')) onClose();
+    };
+    window.addEventListener('pointerdown', close);
+    return () => window.removeEventListener('pointerdown', close);
+  }, [onClose]);
   return (
-    <div className="help-card" onClick={onClose}>
-      <div className="glass" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Controls">
+    <div className="help-card">
+      <div className="glass" role="dialog" aria-modal="false" aria-label="Controls">
         <header>
           <h3>Controls</h3>
-          <button className="icon-btn" onClick={onClose} aria-label="Close controls">
+          <button className="icon-btn" onClick={onClose} aria-label="Close controls" data-tip="Close  Esc" data-tip-pos="bottom-end">
             <Icon name="close" />
           </button>
         </header>
@@ -566,6 +638,11 @@ function HelpCard({ touch, onClose }: { touch: boolean; onClose: () => void }) {
         <Fold label="Show all" openLabel="Show fewer">
           {grid(rest)}
         </Fold>
+        {isIOS() && (
+          <p className="help-ios" data-testid="help-ios-install">
+            <b>Add to Home Screen</b>: in Safari, tap Share, then Add to Home Screen. The viewer opens like an app.
+          </p>
+        )}
       </div>
     </div>
   );
