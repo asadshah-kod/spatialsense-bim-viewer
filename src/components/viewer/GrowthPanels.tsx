@@ -213,9 +213,35 @@ export const BRAND_MARK = 'Made with SpatialSense · spatialsense.app';
 /** About 1.4% of the image height, never under 11 px. */
 export const markFontPx = (imageHeight: number) => Math.max(11, Math.round(imageHeight * 0.014));
 
-/** PNG export of the current view, with the SpatialSense mark. Resolves to the saved file's name. */
-export async function exportCapture(engine: BimViewerEngine, sceneName: string): Promise<string | null> {
+/** "SpatialSense mark on saved images": ON by default, remembered for this session only. */
+const MARK_KEY = 'ss-brand-mark';
+export function brandMarkOn(): boolean {
+  try {
+    return sessionStorage.getItem(MARK_KEY) !== 'off';
+  } catch {
+    return true;
+  }
+}
+export function setBrandMarkOn(on: boolean): void {
+  try {
+    sessionStorage.setItem(MARK_KEY, on ? 'on' : 'off');
+  } catch {
+    /* blocked storage: the choice lasts until reload */
+  }
+}
+
+/** PNG export of the current view, with the SpatialSense mark unless turned off. Resolves to the saved file's name. */
+export async function exportCapture(engine: BimViewerEngine, sceneName: string, branded = true): Promise<string | null> {
   const frame = engine.captureFrame();
+  if (branded) stampMark(frame);
+  const blob = await new Promise<Blob | null>((r) => frame.toBlob(r, 'image/png'));
+  if (!blob) return null;
+  const name = saveBlob(blob, `${sceneName.replace(/\.[a-z0-9]+$/i, '') || 'scene'}-spatialsense.png`);
+  track('capture_exported', { branded });
+  return name;
+}
+
+function stampMark(frame: HTMLCanvasElement): void {
   const ctx = frame.getContext('2d')!;
   const px = markFontPx(frame.height);
   ctx.save();
@@ -228,9 +254,4 @@ export async function exportCapture(engine: BimViewerEngine, sceneName: string):
   ctx.shadowOffsetY = Math.max(1, Math.round(px * 0.08));
   ctx.fillText(BRAND_MARK, frame.width - px * 1.2, frame.height - px * 1.2);
   ctx.restore();
-  const blob = await new Promise<Blob | null>((r) => frame.toBlob(r, 'image/png'));
-  if (!blob) return null;
-  const name = saveBlob(blob, `${sceneName.replace(/\.[a-z0-9]+$/i, '') || 'scene'}-spatialsense.png`);
-  track('capture_exported', { branded: true });
-  return name;
 }

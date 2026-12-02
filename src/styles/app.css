@@ -528,6 +528,7 @@ kbd {
 .top-menu .item:disabled { opacity: 0.45; cursor: default; }
 .top-menu .item svg { width: 16px; height: 16px; color: var(--text-2); }
 .top-menu kbd, .more-pop kbd { margin-left: auto; white-space: nowrap; }
+.more-pop .item svg.trail { margin-left: auto; flex: none; color: var(--blue-bright); }
 
 /* One capsule */
 .dock { border-radius: 999px; padding: 5px 6px; background: rgba(18, 18, 21, 0.6); }

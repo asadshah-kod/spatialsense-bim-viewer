@@ -18,7 +18,7 @@ import { useConsent } from '../site/ConsentBanner';
 import { LoadingVeil } from '../loading/LoadingVeil';
 import { PerfOverlay } from '../performance/PerfOverlay';
 import { BottomDock } from '../toolbar/BottomDock';
-import { exportCapture, markPromptSeen, type ProTool, ProToolGate, promptSeen, SceneReport, UseCasePrompt } from './GrowthPanels';
+import { brandMarkOn, exportCapture, markPromptSeen, setBrandMarkOn, type ProTool, ProToolGate, promptSeen, SceneReport, UseCasePrompt } from './GrowthPanels';
 import { TopBar } from './TopBar';
 
 interface Props {
@@ -60,6 +60,7 @@ export function Viewer({ source, sourceKey, preview, dragging, onBack, onCancel,
   const stageRef = useRef<HTMLDivElement>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   const [engine, setEngine] = useState<BimViewerEngine | null>(null);
+  const [markOn, setMarkOn] = useState(brandMarkOn);
   const [perfOpen, setPerfOpen] = useState(() => new URLSearchParams(location.search).has('perf'));
   const [inspectorOpen, setInspectorOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
@@ -445,9 +446,14 @@ export function Viewer({ source, sourceKey, preview, dragging, onBack, onCancel,
           }}
           onClearMeasurements={clearMeasurements}
           onMenuChange={setDockMenu}
+          markOn={markOn}
+          onToggleMark={() => {
+            setBrandMarkOn(!markOn);
+            setMarkOn(!markOn);
+          }}
           onCapture={() => {
             if (!engine || !info) return;
-            void exportCapture(engine, info.name).then(
+            void exportCapture(engine, info.name, markOn).then(
               (file) => (file ? flash(`Saved ${file}`, undefined, claimPrompt('export')) : flash("Couldn't save the image")),
               () => flash("Couldn't save the image"),
             );

@@ -23,6 +23,8 @@ interface Props {
   onProTool: (t: ProTool) => void;
   captureEnabled: boolean;
   onCapture: () => void;
+  markOn: boolean;
+  onToggleMark: () => void;
   tool: NavTool;
   interactive: boolean;
   onTool: (t: NavTool) => void;
@@ -42,7 +44,7 @@ interface Props {
  * SpatialSense tools and View options. Rarely used settings live in View options; rendering
  * quality and the performance overlay start folded under "Advanced".
  */
-export function BottomDock({ engine, quality, background, onQuality, onBackground, perfOpen, onTogglePerf, proTool, onProTool, captureEnabled, onCapture, tool, interactive, onTool, onFit, onFocus, onReset, measuring, measurementCount, onMeasure, onClearMeasurements, onMenuChange }: Props) {
+export function BottomDock({ engine, quality, background, onQuality, onBackground, perfOpen, onTogglePerf, proTool, onProTool, captureEnabled, onCapture, markOn, onToggleMark, tool, interactive, onTool, onFit, onFocus, onReset, measuring, measurementCount, onMeasure, onClearMeasurements, onMenuChange }: Props) {
   const [menu, setMenu] = useState<'pro' | 'more' | null>(null);
   const toggle = (m: 'pro' | 'more') => setMenu((cur) => (cur === m ? null : m));
   useEffect(() => {
@@ -108,6 +110,11 @@ export function BottomDock({ engine, quality, background, onQuality, onBackgroun
                 <Icon name="close" /> Clear {measurementCount === 1 ? 'measurement' : `all ${measurementCount} measurements`}
               </button>
             )}
+            <div className="sep" />
+            <button className="item" role="switch" aria-checked={markOn} onClick={onToggleMark} data-testid="mark-toggle">
+              <Icon name="camera" /> SpatialSense mark on saved images
+              <Icon name="check" className="trail" style={{ visibility: markOn ? 'visible' : 'hidden' }} />
+            </button>
             <div className="sep" />
             <Fold label="Advanced">
               <h4>Quality</h4>
