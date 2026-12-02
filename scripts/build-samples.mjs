@@ -12,13 +12,14 @@ import { createHash } from 'node:crypto';
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 import { IfcImporter, SingleThreadedFragmentsModel } from '@thatopen/fragments';
 
 const KEEP_SOURCE_BYTES = 10 * 1024 * 1024;
 const args = process.argv.slice(2);
 const only = args.includes('--only') ? args[args.indexOf('--only') + 1] : null;
-const ROOT = path.dirname(path.dirname(new URL(import.meta.url).pathname));
+const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const MANIFEST = path.join(ROOT, 'src/content/sampleData.json');
 const wasmDir = path.dirname(createRequire(import.meta.url).resolve('web-ifc')) + '/';
 

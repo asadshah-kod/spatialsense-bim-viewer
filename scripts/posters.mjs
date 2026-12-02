@@ -8,23 +8,33 @@
 // buildingSMART building from the SAME camera pose (the home page compare slider).
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 
 const args = process.argv.slice(2);
 const arg = (k, d) => (args.includes(k) ? args[args.indexOf(k) + 1] : d);
 const only = arg('--only', null);
 const BASE = arg('--url', process.env.BIM_VIEWER_URL ?? 'http://127.0.0.1:5200');
-const ROOT = path.dirname(path.dirname(new URL(import.meta.url).pathname));
+const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const OUT = path.join(ROOT, 'public/posters');
 fs.mkdirSync(OUT, { recursive: true });
-const pw = process.env.PLAYWRIGHT_MODULE ?? path.join(ROOT, '../kodifly-platform/node_modules/.pnpm/playwright@1.60.0/node_modules/playwright');
-const { chromium } = createRequire(import.meta.url)(pw);
+const pw = process.env.PLAYWRIGHT_MODULE ?? 'playwright';
+/** CHROME_PATH=/path/to/chrome or PW_CHANNEL=chrome|msedge; otherwise Playwright's own Chromium (npx playwright install chromium). */
+const browserFrom = (env) => (env.CHROME_PATH ? { executablePath: env.CHROME_PATH } : env.PW_CHANNEL ? { channel: env.PW_CHANNEL } : {});
+const { chromium } = (() => {
+  try {
+    return createRequire(import.meta.url)(pw);
+  } catch {
+    console.error('Playwright not found: set PLAYWRIGHT_MODULE to a Playwright install (e.g. path/to/node_modules/playwright).');
+    process.exit(2);
+  }
+})();
 
 const samples = JSON.parse(fs.readFileSync(path.join(ROOT, 'src/content/sampleData.json'), 'utf8'));
 const todo = samples.filter((s) => !only || s.id === only);
 
-// Vulkan ANGLE reaches the real GPU in headless Chrome on Linux; elsewhere the flags are ignored
-const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=vulkan', '--enable-features=Vulkan', '--enable-gpu', '--ignore-gpu-blocklist'] });
+// Vulkan ANGLE reaches the real GPU in headless Chrome on Linux, so it is only passed there
+const browser = await chromium.launch({ ...browserFrom(process.env), headless: true, args: [...(process.platform === 'linux' ? ['--use-angle=vulkan', '--enable-features=Vulkan'] : []), '--enable-gpu', '--ignore-gpu-blocklist'] });
 const ctx = await browser.newContext({ viewport: { width: 1600, height: 1000 }, deviceScaleFactor: 1 });
 
 async function open(page, id) {

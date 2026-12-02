@@ -18,7 +18,7 @@ export const FRAGMENTS_WORKER_URL = `${ENGINE_ASSETS}fragments-worker.mjs`;
 const SPARE_TTL_MS = 3 * 60_000;
 
 let spare: { worker: Worker; timer: number; warmed: boolean } | null = null;
-let fragmentsScript: Promise<unknown> | null = null;
+let fragmentsScript: Promise<boolean> | null = null;
 
 export function wasmPath(): string {
   return new URL(ENGINE_ASSETS, location.href).href;
@@ -52,12 +52,19 @@ function newConverter(): Worker {
   return new Worker(new URL('./ifcConvert.worker.ts', import.meta.url), { type: 'module', name: 'ifc-convert' });
 }
 
-/** Put the Fragments worker script in the HTTP cache, so a model load doesn't wait on it. */
-export function prefetchFragmentsWorker(): void {
-  fragmentsScript ??= fetch(FRAGMENTS_WORKER_URL, { priority: 'low' } as RequestInit).then(
-    (r) => r.arrayBuffer(),
-    () => (fragmentsScript = null),
-  );
+/**
+ * Put the Fragments worker script in the HTTP cache, so a model load doesn't wait on it.
+ * Resolves false when the script is missing (an SPA fallback page, a 404): that worker would
+ * never start and the load would wait forever. A network error resolves true; the load reports it.
+ */
+export function prefetchFragmentsWorker(): Promise<boolean> {
+  return (fragmentsScript ??= fetch(FRAGMENTS_WORKER_URL, { priority: 'low' } as RequestInit).then(
+    async (r) => {
+      await r.arrayBuffer();
+      return r.ok && /javascript/i.test(r.headers.get('content-type') ?? '');
+    },
+    () => ((fragmentsScript = null), true),
+  ));
 }
 
 /** Start the converter worker (its module and web-ifc's wasm) and fetch the Fragments worker. Idempotent. */

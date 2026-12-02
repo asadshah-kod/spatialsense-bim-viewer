@@ -84,17 +84,17 @@ export function Home({ onOpenFile }: { onOpenFile: () => void }) {
           <p className="hero3-sub">Open an IFC model in your browser. Nothing to install, and your files never leave your device.</p>
         </div>
         <div className="hero3-bottom">
+          {/* one primary and one secondary; the primary is the bigger one and comes last */}
           <div className="hero3-ctas">
+            {/* Parkinson: a sample is one click away and in the first screen */}
+            <button className="b ghost" onClick={() => navigate(`/explore/${HERO_SAMPLE_ID}`)} data-testid="hero-sample">
+              Open a sample
+            </button>
             <button className="b primary lg" onClick={onOpenFile} data-testid="hero-open">
               Open your file
             </button>
-            <button className="b ghost lg" onClick={() => navigate('/explore')} data-testid="hero-explore">
-              Explore the gallery
-            </button>
           </div>
-          <a className="hero3-by" href={spatialSenseUrl('hero')} onClick={() => track('upgrade_cta_clicked', { cta_id: 'hero_by_spatialsense', placement: 'hero' })}>
-            By SpatialSense · reality capture for construction teams <Icon name="arrowRight" />
-          </a>
+          <span className="hero3-by">By SpatialSense · reality capture for construction teams</span>
         </div>
       </section>
 
@@ -164,12 +164,12 @@ export function Home({ onOpenFile }: { onOpenFile: () => void }) {
               ))}
             </ul>
             <div className="row" style={{ marginTop: 28 }}>
-              <a className="b light" href={spatialSenseUrl('workflow')} onClick={() => track('upgrade_cta_clicked', { cta_id: 'discover_spatialsense', placement: 'workflow' })}>
-                Discover SpatialSense
-              </a>
               <AppLink to="/get-a-walkthrough" className="b quiet">
                 Get a walkthrough <Icon name="arrowRight" />
               </AppLink>
+              <a className="b light" href={spatialSenseUrl('workflow')} onClick={() => track('upgrade_cta_clicked', { cta_id: 'discover_spatialsense', placement: 'workflow' })}>
+                Discover SpatialSense
+              </a>
             </div>
           </Reveal>
           {architecture && structure && (

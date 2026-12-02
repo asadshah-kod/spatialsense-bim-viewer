@@ -6,17 +6,27 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 
 const args = process.argv.slice(2);
 const arg = (k, d) => (args.includes(k) ? args[args.indexOf(k) + 1] : d);
-const ROOT = path.dirname(path.dirname(new URL(import.meta.url).pathname));
+const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const BASE = arg('--url', 'http://127.0.0.1:5200');
 const LOCAL = path.resolve(arg('--ifc', path.join(ROOT, 'public/samples/ifc/tall-building.ifc')));
 const SHOTS = path.join(ROOT, 'docs/screenshots');
 fs.mkdirSync(SHOTS, { recursive: true });
-const pw = process.env.PLAYWRIGHT_MODULE ?? path.join(ROOT, '../kodifly-platform/node_modules/.pnpm/playwright@1.60.0/node_modules/playwright');
-const { chromium } = createRequire(import.meta.url)(pw);
+const pw = process.env.PLAYWRIGHT_MODULE ?? 'playwright';
+/** CHROME_PATH=/path/to/chrome or PW_CHANNEL=chrome|msedge; otherwise Playwright's own Chromium (npx playwright install chromium). */
+const browserFrom = (env) => (env.CHROME_PATH ? { executablePath: env.CHROME_PATH } : env.PW_CHANNEL ? { channel: env.PW_CHANNEL } : {});
+const { chromium } = (() => {
+  try {
+    return createRequire(import.meta.url)(pw);
+  } catch {
+    console.error('Playwright not found: set PLAYWRIGHT_MODULE to a Playwright install (e.g. path/to/node_modules/playwright).');
+    process.exit(2);
+  }
+})();
 const samples = JSON.parse(fs.readFileSync(path.join(ROOT, 'src/content/sampleData.json'), 'utf8'));
 
 const checks = [];
@@ -24,9 +34,10 @@ const check = (name, ok, detail = '') => {
   checks.push({ name, ok: !!ok, detail });
   console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? `  — ${detail}` : ''}`);
 };
-const hideHints = `const st=document.createElement('style');st.textContent='.nav-hint{visibility:hidden!important}';document.head.appendChild(st);`;
+// the scene credit steps aside while the hint shows (they share the corner); with the hint hidden here, keep the credit
+const hideHints = `const st=document.createElement('style');st.textContent='.nav-hint{visibility:hidden!important}.viewer .scene-credit{visibility:visible!important}';document.head.appendChild(st);`;
 
-const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=vulkan', '--enable-features=Vulkan', '--enable-gpu', '--ignore-gpu-blocklist'] });
+const browser = await chromium.launch({ ...browserFrom(process.env), headless: true, args: [...(process.platform === 'linux' ? ['--use-angle=vulkan', '--enable-features=Vulkan'] : []), '--enable-gpu', '--ignore-gpu-blocklist'] });
 const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2, acceptDownloads: true });
 // lead hand-off target: intercept so tests never hit the real site
 let handoff = null;
@@ -94,19 +105,15 @@ const heroDom = await page.evaluate(() => ({
 }));
 check('home: hero field canvas renders and moves; intro settles', heroDom.canvas && heroDom.settled && !!f1 && !!f2 && f1 !== f2, `frames differ: ${f1 !== f2}`);
 check('home: no model loaded for the hero; no model, hint or credit in it', modelRequests.length === 0 && heroDom.gone.length === 0, modelRequests.join(', ') || 'no .frag/.ifc requests');
-const byUrl = heroDom.byHref ? new URL(heroDom.byHref) : null;
-check(
-  'home: "By SpatialSense" line under the CTAs, as on the Splat Viewer',
-  heroDom.by === 'By SpatialSense · reality capture for construction teams' && byUrl?.searchParams.get('utm_source') === 'bim_viewer' && byUrl?.searchParams.get('utm_medium') === 'hero',
-  heroDom.byHref ?? '',
-);
+// Hick: one primary and one secondary in the hero; the byline stays as plain text, not a third action
+check('home: "By SpatialSense" line under the CTAs, as plain text', heroDom.by === 'By SpatialSense · reality capture for construction teams' && !heroDom.byHref, heroDom.byHref ?? 'no link');
 let m = await meta();
 check('home: SEO meta + JSON-LD', /IFC Viewer/.test(m.title) && m.desc?.length > 50 && m.canonical?.endsWith('/') && m.og?.endsWith('.jpg') && m.ld.includes('SoftwareApplication'), `${m.title} · ${m.ld.join(', ')}`);
-// CTAs: "Open your file" opens the file picker; "Explore the gallery" goes to /explore
+// CTAs: "Open your file" opens the file picker; "Open a sample" opens the hero sample
 const [chooser] = await Promise.all([page.waitForEvent('filechooser', { timeout: 3000 }).catch(() => null), page.click('[data-testid=hero-open]')]);
-await page.click('[data-testid=hero-explore]');
+await page.click('[data-testid=hero-sample]');
 await page.waitForTimeout(500);
-check('home: hero CTAs open the file picker and the gallery', !!chooser && page.url().endsWith('/explore'));
+check('home: hero CTAs open the file picker and a sample', !!chooser && page.url().endsWith('/explore/building-architecture'));
 // the reference screenshot, at the size the Splat Viewer hero was compared at
 {
   const ref = await browser.newContext({ viewport: { width: 1925, height: 967 }, deviceScaleFactor: 1 });
@@ -223,6 +230,8 @@ await page.mouse.up();
 await page.waitForTimeout(800);
 await page.click('[data-testid=report-button]');
 await page.waitForTimeout(500);
+// four headline facts; the rest under "Show details"
+await page.locator('[data-testid=scene-report] .fold > summary').click().catch(() => {});
 const reportText = await page.locator('[data-testid=scene-report]').innerText().catch(() => '');
 const reportHref = await page.locator('[data-testid=report-cta]').getAttribute('href').catch(() => '');
 check(
@@ -237,15 +246,16 @@ await page.click('[data-testid=report-button]');
 
 // the Share pill in the top bar opens the same Share gate (as on the Splat Viewer)
 const pill = page.locator('[data-testid=topbar-share]');
-const pillFirst = await page.evaluate(() => document.querySelector('.tb-right')?.firstElementChild?.getAttribute('data-testid'));
+// serial position: the primary action comes last in the top bar
+const pillLast = await page.evaluate(() => [...document.querySelectorAll('.tb-right > button')].at(-1)?.getAttribute('data-testid'));
 await pill.click();
 await page.waitForTimeout(400);
 const pillGate = await page.locator('[data-testid=pro-gate]').innerText().catch(() => '');
 const pillHref = await page.locator('[data-testid=pro-gate] a').getAttribute('href').catch(() => '');
 const ph = pillHref ? new URL(pillHref) : null;
 check(
-  'share pill: first in the top bar, opens the Share gate with the Splat Viewer CTA',
-  pillFirst === 'topbar-share' && /^Share this model with your team/.test(pillGate) && /Try it in SpatialSense/.test(pillGate) && ph?.origin + ph?.pathname === 'https://www.spatialsense.app/' && ph?.searchParams.get('tool') === 'share',
+  'share pill: last in the top bar, opens the Share gate with the Splat Viewer CTA',
+  pillLast === 'topbar-share' && /^Share this model with your team/.test(pillGate) && /Try it in SpatialSense/.test(pillGate) && ph?.origin + ph?.pathname === 'https://www.spatialsense.app/' && ph?.searchParams.get('tool') === 'share',
   `${pillGate.split('\n')[0]} → ${pillHref}`,
 );
 await page.screenshot({ path: path.join(SHOTS, '27-viewer-share-pill.png') });

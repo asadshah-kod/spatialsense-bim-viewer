@@ -23,6 +23,9 @@ export const FORMATS: FormatSpec[] = [
 /** Same cap as the SpatialSense unified viewer for anonymous use (ANON_MAX_SIZE_MB). */
 export const MAX_IFC_MB = 300;
 export const MAX_IFC_BYTES = MAX_IFC_MB * 1024 * 1024;
+/** Phones and tablets: conversion holds several copies of the model in memory, so the cap is lower. */
+// ponytail: one fixed phone cap; read navigator.deviceMemory if big tablets need more
+export const MAX_IFC_MOBILE_MB = 100;
 
 const OPENS = 'This viewer opens .ifc files.';
 
@@ -42,15 +45,15 @@ const KNOWN_UNSUPPORTED: Record<string, { title: string; hint: string }> = {
   obj: { title: 'OBJ is a mesh model, not IFC', hint: `${OPENS} OBJ has no BIM data to read.` },
   fbx: { title: 'FBX is a mesh model, not IFC', hint: `${OPENS} FBX has no BIM data to read.` },
   skp: { title: 'SKP is a SketchUp model, not IFC', hint: 'Export it from SketchUp as IFC, then open the .ifc file.' },
-  las: { title: 'LAS is a point cloud, not a BIM model', hint: 'Open LAS/LAZ point clouds in SpatialSense.' },
-  laz: { title: 'LAZ is a point cloud, not a BIM model', hint: 'Open LAS/LAZ point clouds in SpatialSense.' },
-  e57: { title: 'E57 is a laser scan, not a BIM model', hint: 'Open E57 scans in SpatialSense.' },
-  pcd: { title: 'PCD is a point cloud, not a BIM model', hint: 'Open point clouds in SpatialSense.' },
-  splat: { title: 'This is a Gaussian Splat, not a BIM model', hint: 'Open Gaussian Splats in SpatialSense Splat Studio.' },
-  spz: { title: 'This is a Gaussian Splat, not a BIM model', hint: 'Open Gaussian Splats in SpatialSense Splat Studio.' },
-  ksplat: { title: 'This is a Gaussian Splat, not a BIM model', hint: 'Open Gaussian Splats in SpatialSense Splat Studio.' },
-  rad: { title: 'This is a Gaussian Splat, not a BIM model', hint: 'Open Gaussian Splats in SpatialSense Splat Studio.' },
-  sog: { title: 'This is a Gaussian Splat, not a BIM model', hint: 'Open Gaussian Splats in SpatialSense Splat Studio.' },
+  las: { title: 'LAS is a point cloud, not a BIM model', hint: `${OPENS} Open LAS/LAZ point clouds in SpatialSense.` },
+  laz: { title: 'LAZ is a point cloud, not a BIM model', hint: `${OPENS} Open LAS/LAZ point clouds in SpatialSense.` },
+  e57: { title: 'E57 is a laser scan, not a BIM model', hint: `${OPENS} Open E57 scans in SpatialSense.` },
+  pcd: { title: 'PCD is a point cloud, not a BIM model', hint: `${OPENS} Open point clouds in SpatialSense.` },
+  splat: { title: 'This is a Gaussian Splat, not a BIM model', hint: `${OPENS} Open Gaussian Splats in SpatialSense Splat Studio.` },
+  spz: { title: 'This is a Gaussian Splat, not a BIM model', hint: `${OPENS} Open Gaussian Splats in SpatialSense Splat Studio.` },
+  ksplat: { title: 'This is a Gaussian Splat, not a BIM model', hint: `${OPENS} Open Gaussian Splats in SpatialSense Splat Studio.` },
+  rad: { title: 'This is a Gaussian Splat, not a BIM model', hint: `${OPENS} Open Gaussian Splats in SpatialSense Splat Studio.` },
+  sog: { title: 'This is a Gaussian Splat, not a BIM model', hint: `${OPENS} Open Gaussian Splats in SpatialSense Splat Studio.` },
   ply: { title: 'PLY is a point cloud or splat, not a BIM model', hint: OPENS },
   zip: { title: 'ZIP archives are not opened directly', hint: 'Unzip first, then open the .ifc file inside.' },
 };
@@ -87,8 +90,14 @@ export function formatForName(name: string): FormatSpec {
 }
 
 /** Checked before a single byte is read: the whole file is held in memory for conversion. */
-export function checkSize(bytes: number): void {
-  if (bytes === 0) throw new UnsupportedFormatError('This file is empty', 'Choose a different file.');
+export function checkSize(bytes: number, mobile = false): void {
+  if (bytes === 0) throw new UnsupportedFormatError('This file is empty', `Choose a different file. ${OPENS}`);
+  if (mobile && bytes > MAX_IFC_MOBILE_MB * 1024 * 1024 && bytes <= MAX_IFC_BYTES) {
+    throw new UnsupportedFormatError(
+      'This IFC is too large for this device',
+      `Phones and tablets open IFC files up to ${MAX_IFC_MOBILE_MB} MB. Open it on a computer (up to ${MAX_IFC_MB} MB).`,
+    );
+  }
   if (bytes > MAX_IFC_BYTES) {
     throw new UnsupportedFormatError(
       `This IFC is larger than ${MAX_IFC_MB} MB`,
@@ -101,7 +110,11 @@ export function supportedExtensionsLabel(): string {
   return FORMATS.flatMap((f) => f.extensions.map((e) => `.${e}`)).join(', ');
 }
 
-export const ACCEPT_ATTRIBUTE = FORMATS.flatMap((f) => f.extensions.map((e) => `.${e}`)).join(',');
+/**
+ * Both cases, for file pickers that match extensions case-sensitively (.IFC exports), plus the
+ * STEP MIME type IFC files are often labelled with, so Android file managers list them.
+ */
+export const ACCEPT_ATTRIBUTE = [...FORMATS.flatMap((f) => f.extensions.flatMap((e) => [`.${e}`, `.${e.toUpperCase()}`])), 'application/x-step'].join(',');
 
 const ascii = (head: Uint8Array) => new TextDecoder('latin1').decode(head);
 

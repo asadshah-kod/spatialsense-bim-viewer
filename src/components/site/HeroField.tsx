@@ -200,6 +200,7 @@ export function HeroField({ onReady }: { onReady?: () => void }) {
     let ly = 0;
     const onPointer = (e: PointerEvent) => {
       const r = hero.getBoundingClientRect();
+      if (!Number.isFinite(e.clientX) || !Number.isFinite(e.clientY) || !r.width || !r.height) return;
       px = ((e.clientX - r.left) / r.width - 0.5) * 2;
       py = ((e.clientY - r.top) / r.height - 0.5) * 2;
     };

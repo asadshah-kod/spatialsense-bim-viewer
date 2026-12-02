@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 
+import { useEscape } from '../../hooks/keys';
+import { modKey } from '../../platform';
 import type { LoadState, SceneInfo } from '../../types/scene';
 import { Icon } from '../common/Icon';
 
@@ -31,21 +33,23 @@ interface Props {
   title?: string;
   triangles: number | null;
   fullscreen: boolean;
-  perfOpen: boolean;
   inspectorOpen: boolean;
   onLibrary: () => void;
-  onToggleFullscreen: () => void;
-  onTogglePerf: () => void;
+  onOpenFile: () => void;
+  /** Absent where the browser has no element full screen (iPhone Safari). */
+  onToggleFullscreen?: () => void;
   onToggleInspector: () => void;
   onHelp: () => void;
   reportOpen: boolean;
   reportAvailable: boolean;
   onToggleReport: () => void;
+  sharePressed: boolean;
   onShare: () => void;
 }
 
 /**
- * Minimal chrome: back, the model's name, and two actions. Everything else lives behind "…".
+ * Minimal chrome: back, the model's name, a few actions and the primary one, Share, last.
+ * Everything else lives behind "…" (on phones also the report and full screen, so the name fits).
  * The status is a single quiet dot (its words are in the tooltip and for screen readers).
  */
 export function TopBar(p: Props) {
@@ -59,6 +63,7 @@ export function TopBar(p: Props) {
     window.addEventListener('pointerdown', close);
     return () => window.removeEventListener('pointerdown', close);
   }, [menu]);
+  useEscape(menu, () => setMenu(false));
   const pick = (fn: () => void) => () => {
     setMenu(false);
     fn();
@@ -78,26 +83,34 @@ export function TopBar(p: Props) {
         </div>
       </div>
       <div className="tb-right">
-        <button className="tb-share" onClick={p.onShare} data-testid="topbar-share">
-          <Icon name="share" /> Share
-        </button>
-        <button className="icon-btn" aria-pressed={p.reportOpen} disabled={!p.reportAvailable} onClick={p.onToggleReport} data-tip="Scene report" data-tip-pos="bottom" aria-label="Scene report" data-testid="report-button">
+        <button className="icon-btn wide-only" aria-pressed={p.reportOpen} disabled={!p.reportAvailable} onClick={p.onToggleReport} data-tip="Scene report" data-tip-pos="bottom" aria-label="Scene report" data-testid="report-button">
           <Icon name="report" />
         </button>
-        <button className="icon-btn" onClick={p.onToggleFullscreen} data-tip={p.fullscreen ? 'Exit fullscreen  ⇧F' : 'Fullscreen  ⇧F'} data-tip-pos="bottom-end" aria-label="Toggle fullscreen">
+        {p.onToggleFullscreen && <button className="icon-btn wide-only" onClick={p.onToggleFullscreen} data-tip={p.fullscreen ? 'Exit full screen  F' : 'Full screen  F'} data-tip-pos="bottom" aria-label="Toggle full screen">
           <Icon name={p.fullscreen ? 'exitFullscreen' : 'fullscreen'} />
-        </button>
-        <button className="icon-btn top-more" aria-haspopup="menu" aria-expanded={menu} onClick={() => setMenu((v) => !v)} data-tip="More" data-tip-pos="bottom-end" aria-label="More options">
+        </button>}
+        <button className="icon-btn top-more" aria-haspopup="menu" aria-expanded={menu} onClick={() => setMenu((v) => !v)} data-tip="More" data-tip-pos="bottom" aria-label="More options" data-testid="top-more">
           <Icon name="more" />
+        </button>
+        <button className="tb-share" aria-pressed={p.sharePressed} onClick={p.onShare} aria-label="Share" data-testid="topbar-share">
+          <Icon name="share" /> <span className="label">Share</span>
         </button>
         {menu && (
           <div className="top-menu glass" role="menu">
+            <button className="item" role="menuitem" onClick={pick(p.onOpenFile)}>
+              <Icon name="upload" /> Open your file <kbd>{modKey()} O</kbd>
+            </button>
             <button className="item" role="menuitem" aria-pressed={p.inspectorOpen} onClick={pick(p.onToggleInspector)}>
               <Icon name="info" /> Model info <kbd>I</kbd>
             </button>
-            <button className="item" role="menuitem" aria-pressed={p.perfOpen} onClick={pick(p.onTogglePerf)}>
-              <Icon name="gauge" /> Performance <kbd>P</kbd>
+            <button className="item narrow-only" role="menuitem" aria-pressed={p.reportOpen} disabled={!p.reportAvailable} onClick={pick(p.onToggleReport)}>
+              <Icon name="report" /> Scene report
             </button>
+            {p.onToggleFullscreen && (
+              <button className="item narrow-only" role="menuitem" onClick={pick(p.onToggleFullscreen)}>
+                <Icon name={p.fullscreen ? 'exitFullscreen' : 'fullscreen'} /> {p.fullscreen ? 'Exit full screen' : 'Full screen'}
+              </button>
+            )}
             <button className="item" role="menuitem" onClick={pick(p.onHelp)}>
               <Icon name="help" /> Controls <kbd>?</kbd>
             </button>

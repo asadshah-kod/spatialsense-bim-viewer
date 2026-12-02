@@ -135,7 +135,7 @@ function notFound(): PageSeo {
     title: 'Page not found | SpatialSense BIM Viewer',
     description: SITE_DESC,
     image: '/posters/building-architecture.jpg',
-    h1: 'Page not found.',
+    h1: 'Page not found',
     lead: 'Try the gallery, or open an IFC model from your computer.',
     breadcrumbs: [HOME_CRUMB],
   };

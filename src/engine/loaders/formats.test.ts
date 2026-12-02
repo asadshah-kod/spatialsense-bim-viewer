@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { checkSize, extensionOf, formatBytes, formatForName, MAX_IFC_BYTES, schemaFromHeader, schemaLabel, sniffMismatch, UnsupportedFormatError } from './formats';
+import { ACCEPT_ATTRIBUTE, checkSize, extensionOf, formatBytes, formatForName, MAX_IFC_BYTES, schemaFromHeader, schemaLabel, sniffMismatch, UnsupportedFormatError } from './formats';
 import { describeLoadError, LoadFailure, resolveFormat } from './sceneSource';
 
 const bytes = (s: string) => new TextEncoder().encode(s);
@@ -31,6 +31,22 @@ describe('format registry', () => {
     }
     expect(() => formatForName('notes.txt')).toThrow(/\.txt files can't be opened/);
     expect(() => formatForName('README')).toThrow(/no extension/);
+  });
+
+  it('names the format it opens in every message, and offers both cases to the file picker', () => {
+    const hint = (name: string) => {
+      try {
+        formatForName(name);
+      } catch (e) {
+        return (e as UnsupportedFormatError).hint;
+      }
+      throw new Error(`${name} opened`);
+    };
+    for (const name of ['scan.LAS', 'scan.laz', 'site.e57', 'cloud.pcd', 'capture.splat', 'scene.spz', 'house.rvt', 'plan.dwg', 'notes.txt', 'README']) {
+      expect(hint(name), name).toMatch(/\.ifc|IFC/);
+    }
+    expect(() => checkSize(0)).toThrow(UnsupportedFormatError);
+    expect(ACCEPT_ATTRIBUTE.split(',')).toEqual(['.ifc', '.IFC', 'application/x-step']);
   });
 });
 
@@ -71,6 +87,10 @@ describe('size cap (300 MB, as the SpatialSense unified viewer)', () => {
     expect(() => checkSize(MAX_IFC_BYTES)).not.toThrow();
     expect(() => checkSize(MAX_IFC_BYTES + 1)).toThrow(/larger than 300 MB/);
     expect(() => checkSize(0)).toThrow(/empty/);
+    // phones get a lower cap with its own message; desktops keep the 300 MB one
+    expect(() => checkSize(150 * 1024 * 1024, true)).toThrow(/too large for this device/);
+    expect(() => checkSize(150 * 1024 * 1024)).not.toThrow();
+    expect(() => checkSize(MAX_IFC_BYTES + 1, true)).toThrow(/larger than 300 MB/);
   });
 
   it('is checked before a single byte of the file is read', async () => {
@@ -116,6 +136,8 @@ describe('errors and formatting', () => {
     }
     expect(describeLoadError(new Error('Aborted(native code called abort())')).reason).toBe('parser_abort');
     expect(describeLoadError(new LoadFailure('ifc_truncated')).reason).toBe('ifc_truncated');
+    // a missing engine file is not the visitor's IFC: it says so instead of blaming the file
+    expect(describeLoadError(new LoadFailure('engine_unavailable')).title).toBe("The viewer couldn't start");
   });
 
   it('formats byte sizes', () => {

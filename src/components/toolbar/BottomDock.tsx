@@ -2,8 +2,10 @@ import { useEffect, useState } from 'react';
 
 import { BACKGROUNDS, type BimViewerEngine } from '../../engine/fragments/BimViewerEngine';
 import { QUALITY_LEVELS } from '../../engine/rendering/quality';
+import { useEscape } from '../../hooks/keys';
 import { useFrameStats } from '../../hooks/useEngine';
 import type { BackgroundId, NavTool, QualityLevel } from '../../types/scene';
+import { Fold } from '../common/Fold';
 import { Icon } from '../common/Icon';
 import { PRO_TOOLS, type ProTool } from '../viewer/GrowthPanels';
 
@@ -13,10 +15,10 @@ interface Props {
   engine: BimViewerEngine | null;
   quality: QualityLevel;
   background: BackgroundId;
-  inspectorOpen: boolean;
   onQuality: (q: QualityLevel) => void;
   onBackground: (b: BackgroundId) => void;
-  onToggleInspector: () => void;
+  perfOpen: boolean;
+  onTogglePerf: () => void;
   proTool: ProTool | null;
   onProTool: (t: ProTool) => void;
   captureEnabled: boolean;
@@ -33,9 +35,16 @@ interface Props {
   measurementCount: number;
   onMeasure: () => void;
   onClearMeasurements: () => void;
+  /** a dock menu opened or closed (cards step aside while one is open) */
+  onMenuChange?: (open: boolean) => void;
 }
 
-export function BottomDock({ engine, quality, background, inspectorOpen, onQuality, onBackground, onToggleInspector, proTool, onProTool, captureEnabled, watermark, onToggleWatermark, onCapture, tool, interactive, onTool, onFit, onFocus, onReset, measuring, measurementCount, onMeasure, onClearMeasurements }: Props) {
+/**
+ * Seven tools in three groups: navigation, then the model tools (fit, measure), then save, the
+ * SpatialSense tools and View options. Rarely used settings live in View options; rendering
+ * quality and the performance overlay start folded under "Advanced".
+ */
+export function BottomDock({ engine, quality, background, onQuality, onBackground, perfOpen, onTogglePerf, proTool, onProTool, captureEnabled, watermark, onToggleWatermark, onCapture, tool, interactive, onTool, onFit, onFocus, onReset, measuring, measurementCount, onMeasure, onClearMeasurements, onMenuChange }: Props) {
   const [menu, setMenu] = useState<'pro' | 'more' | null>(null);
   const toggle = (m: 'pro' | 'more') => setMenu((cur) => (cur === m ? null : m));
   useEffect(() => {
@@ -46,6 +55,12 @@ export function BottomDock({ engine, quality, background, inspectorOpen, onQuali
     window.addEventListener('pointerdown', close);
     return () => window.removeEventListener('pointerdown', close);
   }, [menu]);
+  useEscape(!!menu, () => setMenu(null));
+  useEffect(() => onMenuChange?.(!!menu), [menu, onMenuChange]);
+  const pick = (fn: () => void) => () => {
+    setMenu(null);
+    fn();
+  };
 
   return (
     <>
@@ -55,17 +70,7 @@ export function BottomDock({ engine, quality, background, inspectorOpen, onQuali
             <h4>In SpatialSense</h4>
             <div className="grid2">
               {PRO_TOOLS.map((t) => (
-                <button
-                  key={t.id}
-                  className="item"
-                  role="menuitem"
-                  aria-pressed={proTool === t.id}
-                  onClick={() => {
-                    setMenu(null);
-                    onProTool(t.id);
-                  }}
-                  data-testid={`pro-${t.id}`}
-                >
+                <button key={t.id} className="item" role="menuitem" aria-pressed={proTool === t.id} onClick={pick(() => onProTool(t.id))} data-testid={`pro-${t.id}`}>
                   <Icon name={t.icon} /> {t.label}
                 </button>
               ))}
@@ -76,36 +81,6 @@ export function BottomDock({ engine, quality, background, inspectorOpen, onQuali
       {menu === 'more' && (
         <div className="more-pop glass" role="menu" aria-label="View options">
           <div className="scroll-body">
-            <h4>Measure</h4>
-            <button
-              className="item"
-              role="menuitemcheckbox"
-              aria-checked={measuring}
-              disabled={!interactive}
-              onClick={() => {
-                setMenu(null);
-                onMeasure();
-              }}
-              style={{ width: '100%' }}
-              data-testid="measure-distance"
-            >
-              <Icon name="ruler" /> {measuring ? 'Stop measuring' : 'Distance'} <kbd style={{ marginLeft: 'auto' }}>M</kbd>
-            </button>
-            {measurementCount > 0 && (
-              <button
-                className="item"
-                role="menuitem"
-                onClick={() => {
-                  setMenu(null);
-                  onClearMeasurements();
-                }}
-                style={{ width: '100%' }}
-                data-testid="measure-clear"
-              >
-                <Icon name="close" /> Clear {measurementCount === 1 ? 'measurement' : `all ${measurementCount} measurements`}
-              </button>
-            )}
-            <div className="sep" />
             <h4>Background</h4>
             <div className="swatches" role="radiogroup" aria-label="Background">
               {(Object.keys(BACKGROUNDS) as BackgroundId[]).map((id) => (
@@ -118,39 +93,40 @@ export function BottomDock({ engine, quality, background, inspectorOpen, onQuali
                   aria-label={`${BACKGROUNDS[id].label} background`}
                   data-tip={`${BACKGROUNDS[id].label}  B`}
                   data-tip-pos="top"
-                  style={{ background: BACKGROUNDS[id].css }}
+                  style={{ backgroundColor: BACKGROUNDS[id].css }}
                   onClick={() => onBackground(id)}
                 />
               ))}
             </div>
             <div className="sep" />
-            <button
-              className="item"
-              role="menuitem"
-              disabled={!interactive}
-              onClick={() => {
-                setMenu(null);
-                onReset();
-              }}
-              style={{ width: '100%' }}
-            >
-              <Icon name="home" /> Reset camera <kbd style={{ marginLeft: 'auto' }}>R</kbd>
+            <button className="item" role="menuitem" disabled={!interactive} onClick={pick(onReset)}>
+              <Icon name="home" /> Reset camera <kbd>R</kbd>
             </button>
-            <button className="item" role="menuitemcheckbox" aria-checked={watermark} onClick={onToggleWatermark} style={{ width: '100%' }}>
+            <button className="item" role="menuitem" disabled={!interactive} onClick={pick(onFocus)}>
+              <Icon name="focus" /> Focus centre <kbd>C</kbd>
+            </button>
+            <button className="item" role="menuitemcheckbox" aria-checked={watermark} onClick={onToggleWatermark}>
               <Icon name="camera" /> {watermark ? 'Saved images: with SpatialSense mark' : 'Saved images: no mark'}
             </button>
-            <button
-              className="item"
-              role="menuitem"
-              aria-pressed={inspectorOpen}
-              onClick={() => {
-                setMenu(null);
-                onToggleInspector();
-              }}
-              style={{ width: '100%' }}
-            >
-              <Icon name="cube" /> Model info
-            </button>
+            {measurementCount > 0 && (
+              <button className="item" role="menuitem" onClick={pick(onClearMeasurements)} data-testid="measure-clear">
+                <Icon name="close" /> Clear {measurementCount === 1 ? 'measurement' : `all ${measurementCount} measurements`}
+              </button>
+            )}
+            <div className="sep" />
+            <Fold label="Advanced">
+              <h4>Quality</h4>
+              <div className="segmented" role="radiogroup" aria-label="Rendering quality">
+                {QUALITY_LEVELS.map((q, i) => (
+                  <button key={q} role="radio" aria-checked={quality === q} aria-pressed={quality === q} onClick={() => onQuality(q)} data-tip={`${QUALITY_LABEL[q]}  ${i + 1}`} data-tip-pos="top" data-testid={`quality-${q}`}>
+                    {QUALITY_LABEL[q]}
+                  </button>
+                ))}
+              </div>
+              <button className="item" role="menuitemcheckbox" aria-checked={perfOpen} onClick={pick(onTogglePerf)} data-testid="perf-toggle">
+                <Icon name="gauge" /> Performance overlay <kbd>P</kbd>
+              </button>
+            </Fold>
           </div>
         </div>
       )}
@@ -163,32 +139,40 @@ export function BottomDock({ engine, quality, background, inspectorOpen, onQuali
             <Icon name="pan" />
           </button>
         </div>
-        <div className="group" aria-label="Framing">
-          <button className="icon-btn" disabled={!interactive} onClick={onFit} data-tip="Fit model  F" data-tip-pos="top" aria-label="Fit model">
+        <div className="group" aria-label="Model">
+          <button className="icon-btn" disabled={!interactive} onClick={onFit} data-tip="Fit model  ⇧F" data-tip-pos="top" aria-label="Fit model">
             <Icon name="fit" />
           </button>
-          <button className="icon-btn" disabled={!interactive} onClick={onFocus} data-tip="Focus centre  C · or double-click" data-tip-pos="top" aria-label="Focus centre">
-            <Icon name="focus" />
+          {/* the count stays in view while measurements exist */}
+          <button
+            className="icon-btn"
+            aria-pressed={measuring}
+            disabled={!interactive}
+            onClick={onMeasure}
+            data-tip={measuring ? 'Stop measuring  Esc' : 'Measure distance  M'}
+            data-tip-pos="top"
+            aria-label={measurementCount ? `Measure distance (${measurementCount} measured)` : 'Measure distance'}
+            data-testid="measure-distance"
+          >
+            <Icon name="ruler" />
+            {measurementCount > 0 && (
+              <span className="count" aria-hidden>
+                {measurementCount}
+              </span>
+            )}
           </button>
         </div>
-        <div className="divider-v" />
-        <div className="segmented quality-inline" role="radiogroup" aria-label="Rendering quality">
-          {QUALITY_LEVELS.map((q, i) => (
-            <button key={q} role="radio" aria-checked={quality === q} aria-pressed={quality === q} onClick={() => onQuality(q)} data-tip={`${QUALITY_LABEL[q]}  ${i + 1}`} data-tip-pos="top" data-testid={`quality-${q}`}>
-              {QUALITY_LABEL[q]}
-            </button>
-          ))}
+        <div className="group" aria-label="Save and more">
+          <button className="icon-btn" disabled={!captureEnabled} onClick={onCapture} data-tip={watermark ? 'Save image (with SpatialSense mark)' : 'Save image'} data-tip-pos="top" aria-label="Save image" data-testid="capture-button">
+            <Icon name="camera" />
+          </button>
+          <button className="icon-btn" aria-pressed={menu === 'pro' || !!proTool} aria-haspopup="menu" onClick={() => toggle('pro')} data-tip="Share, model tree, 2D, storeys…" data-tip-pos="top" aria-label="SpatialSense tools" data-testid="pro-menu">
+            <Icon name="sparkle" />
+          </button>
+          <button className="icon-btn" aria-pressed={menu === 'more'} aria-haspopup="menu" onClick={() => toggle('more')} data-tip="View options" data-tip-pos="top" aria-label="View options" data-testid="more-menu">
+            <Icon name="more" />
+          </button>
         </div>
-        <div className="divider-v" />
-        <button className="icon-btn" disabled={!captureEnabled} onClick={onCapture} data-tip={watermark ? 'Save image (with SpatialSense mark)' : 'Save image'} data-tip-pos="top" aria-label="Save image" data-testid="capture-button">
-          <Icon name="camera" />
-        </button>
-        <button className="icon-btn" aria-pressed={menu === 'pro' || !!proTool} aria-haspopup="menu" onClick={() => toggle('pro')} data-tip="Share, model tree, 2D, storeys…" data-tip-pos="top" aria-label="SpatialSense tools" data-testid="pro-menu">
-          <Icon name="sparkle" />
-        </button>
-        <button className="icon-btn" aria-pressed={menu === 'more'} aria-haspopup="menu" onClick={() => toggle('more')} data-tip="View options" data-tip-pos="top" aria-label="View options" data-testid="more-menu">
-          <Icon name="more" />
-        </button>
         <FpsReadout engine={engine} />
       </div>
     </>

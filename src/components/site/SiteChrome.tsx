@@ -1,6 +1,8 @@
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 
 import { track } from '../../growth/events';
+import { useEscape } from '../../hooks/keys';
+import { Icon } from '../common/Icon';
 import { PRIVACY_POLICY, spatialSenseUrl, VIEWERS, type ViewerId } from '../../growth/links';
 import { navigate, type Route } from '../../router';
 
@@ -27,10 +29,13 @@ export function AppLink({ to, children, className, onClick, ...rest }: { to: str
   );
 }
 
-/** Transparent over the hero; a quiet frosted bar once the page scrolls. */
+/** Transparent over the hero; a quiet frosted bar once the page scrolls. At 640 px and narrower the links move into a Menu panel. */
 export function SiteNav({ onOpenFile, route }: { onOpenFile: () => void; route: Route }) {
   const [scrolled, setScrolled] = useState(false);
+  const [menu, setMenu] = useState(false);
   const ref = useRef<HTMLElement>(null);
+  const menuBtn = useRef<HTMLButtonElement>(null);
+  const panel = useRef<HTMLElement>(null);
   useEffect(() => {
     const scroller = ref.current?.closest('.site');
     if (!scroller) return;
@@ -39,28 +44,75 @@ export function SiteNav({ onOpenFile, route }: { onOpenFile: () => void; route: 
     scroller.addEventListener('scroll', on, { passive: true });
     return () => scroller.removeEventListener('scroll', on);
   }, []);
+  const closeMenu = (refocus = true) => {
+    setMenu(false);
+    if (refocus) menuBtn.current?.focus();
+  };
+  useEscape(menu, closeMenu);
+  useEffect(() => {
+    if (!menu) return;
+    panel.current?.querySelector('a')?.focus();
+    const outside = (e: PointerEvent) => {
+      if (!ref.current?.contains(e.target as Node)) closeMenu(false);
+    };
+    const onResize = () => window.innerWidth > 640 && closeMenu(false);
+    document.addEventListener('pointerdown', outside);
+    window.addEventListener('resize', onResize);
+    return () => {
+      document.removeEventListener('pointerdown', outside);
+      window.removeEventListener('resize', onResize);
+    };
+  }, [menu]);
   const current = (name: Route['name']) => (route.name === name ? 'page' : undefined);
+  const links = (onPick?: () => void) => (
+    <>
+      <AppLink to="/explore" className="nav-link" aria-current={current('explore')} onClick={onPick}>
+        Gallery
+      </AppLink>
+      <AppLink to="/blog" className="nav-link" aria-current={current('blog')} onClick={onPick}>
+        Blog
+      </AppLink>
+      <a
+        className="nav-link"
+        href={spatialSenseUrl('nav')}
+        onClick={() => {
+          onPick?.();
+          track('upgrade_cta_clicked', { cta_id: 'nav_spatialsense', placement: 'nav' });
+        }}
+      >
+        For teams
+      </a>
+    </>
+  );
   return (
-    <header ref={ref} className={`site-nav${scrolled ? ' scrolled' : ''}`}>
+    <header ref={ref} className={`site-nav${scrolled ? ' scrolled' : ''}${menu ? ' menu-open' : ''}`}>
       <AppLink to="/" aria-label="SpatialSense home">
         <Logo />
       </AppLink>
       <nav className="center" aria-label="Main">
-        <AppLink to="/explore" className="nav-link" aria-current={current('explore')}>
-          Gallery
-        </AppLink>
-        <AppLink to="/blog" className="nav-link" aria-current={current('blog')}>
-          Blog
-        </AppLink>
-        <a className="nav-link" href={spatialSenseUrl('nav')} onClick={() => track('upgrade_cta_clicked', { cta_id: 'nav_spatialsense', placement: 'nav' })}>
-          For teams
-        </a>
+        {links()}
       </nav>
       <div className="right">
-        <button className="b light sm" onClick={onOpenFile} data-testid="nav-open">
+        <button className="b ghost sm" onClick={onOpenFile} data-testid="nav-open">
           Open your file
         </button>
+        <button
+          ref={menuBtn}
+          className="b ghost sm nav-menu-btn"
+          aria-label="Menu"
+          aria-expanded={menu}
+          aria-controls="site-menu"
+          onClick={() => (menu ? closeMenu() : setMenu(true))}
+          data-testid="nav-menu"
+        >
+          <Icon name={menu ? 'close' : 'menu'} />
+        </button>
       </div>
+      {menu && (
+        <nav ref={panel} id="site-menu" className="nav-panel" aria-label="Menu">
+          {links(() => closeMenu(false))}
+        </nav>
+      )}
     </header>
   );
 }

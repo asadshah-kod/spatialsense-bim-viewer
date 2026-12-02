@@ -1,4 +1,5 @@
 import type { SceneSource } from '../../types/scene';
+import { isMobileDevice } from '../../platform';
 import { checkSize, type FormatSpec, formatForName, schemaFromHeader, sniffMismatch, UnsupportedFormatError } from './formats';
 
 /** Enough of the STEP header to find FILE_SCHEMA, even after long FILE_DESCRIPTION blocks. */
@@ -19,7 +20,7 @@ export function sourceSize(src: SceneSource): number | null {
 export async function resolveFormat(src: SceneSource): Promise<{ spec: FormatSpec; schema: string | null }> {
   const spec = formatForName(sourceName(src));
   if (src.kind === 'url') return { spec, schema: src.prebuilt?.schema ?? null };
-  checkSize(src.file.size);
+  checkSize(src.file.size, isMobileDevice());
   const head = new Uint8Array(await src.file.slice(0, HEAD_BYTES).arrayBuffer());
   const mismatch = sniffMismatch(spec, head);
   if (mismatch) throw new UnsupportedFormatError(`This doesn't look like a valid ${spec.label} file`, mismatch);
@@ -91,6 +92,7 @@ export type LoadErrorReason =
   | 'schema_unknown'
   | 'conversion_failed'
   | 'converter_crashed'
+  | 'engine_unavailable'
   | 'empty_model'
   | 'no_geometry'
   | 'out_of_memory'
@@ -127,6 +129,8 @@ export function describeLoadError(err: unknown): LoadErrorCopy {
         hint: 'Close other tabs and try again. SpatialSense converts large models once on the server and streams them.',
         reason,
       };
+    case 'engine_unavailable':
+      return { title: "The viewer couldn't start", hint: 'Part of the viewer did not load. Reload the page and try again.', reason };
     case 'no_geometry':
       return { title: 'This IFC has no 3D geometry', hint: 'It may hold only data (properties, schedules) or use geometry types the viewer does not read.', reason };
     default:

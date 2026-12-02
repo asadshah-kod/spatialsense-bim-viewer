@@ -11,46 +11,37 @@ interface Props {
   preview: string | null;
   /** Human title (gallery title); falls back to the file name. */
   title?: string;
+  /** Error recovery: pick another file. */
   onRetry: () => void;
-  onBack: () => void;
+  /** Error recovery: open a gallery sample. */
+  onSample: () => void;
   /** Stop loading and return to where the file was opened (the /view page or the gallery). */
   onCancel: () => void;
-  /** Stop loading and go back one page. */
+  /** Stop loading (or leave the error) and go back one page. */
   onLeave: () => void;
 }
 
-type Stage = { id: string; label: string; phases: LoadPhase[] };
+export type Stage = { id: string; label: string; phases: LoadPhase[] };
 
-function stagesFor(info: SceneInfo | null): Stage[] {
+export function stagesFor(info: SceneInfo | null): Stage[] {
   const local = info?.sourceKind === 'file';
   return [
-    { id: 'read', label: local ? 'Reading file' : 'Downloading', phases: ['reading'] },
+    { id: 'read', label: local ? 'Reading the file' : 'Downloading', phases: ['reading'] },
     // gallery samples were converted at build time, so there is no conversion step to show
-    ...(info?.prebuilt ? [] : [{ id: 'convert', label: 'Converting IFC to fragments', phases: ['converting'] } satisfies Stage]),
-    { id: 'load', label: 'Loading fragments', phases: ['loading-fragments'] },
-    { id: 'frame', label: 'Placing camera', phases: ['framing'] },
+    ...(info?.prebuilt ? [] : [{ id: 'convert', label: 'Converting the IFC', phases: ['converting'] } satisfies Stage]),
+    { id: 'load', label: 'Preparing the model', phases: ['loading-fragments'] },
+    { id: 'frame', label: 'Placing the camera', phases: ['framing'] },
     { id: 'light', label: 'Drawing the first frame', phases: ['first-light'] },
   ];
 }
 
 const ORDER: LoadPhase[] = ['idle', 'reading', 'converting', 'loading-fragments', 'framing', 'first-light', 'ready'];
 
-/** One calm sentence for the current phase; the technical detail lives behind "Details". */
-function humanStatus(load: LoadState | null, info: SceneInfo | null): string {
-  switch (load?.phase) {
-    case 'reading':
-      if (load.bytesProgress != null && load.bytesTotal) return `${info?.sourceKind === 'file' ? 'Opening' : 'Downloading'} · ${Math.round(load.bytesProgress * 100)}%`;
-      return info?.sourceKind === 'file' ? 'Opening your file' : 'Connecting';
-    case 'converting':
-      return load.conversionProgress == null ? 'Converting the IFC' : `Converting the IFC · ${Math.round(load.conversionProgress * 100)}%`;
-    case 'loading-fragments':
-      return 'Preparing the model';
-    case 'framing':
-    case 'first-light':
-      return 'Almost there';
-    default:
-      return '';
-  }
+/** The named step in progress, as "Step 2 of 5 · Converting the IFC · 42%" (percent where known). */
+export function stepStatus(stages: Stage[], phase: LoadPhase, progress: number | null): string {
+  const i = stages.findIndex((st) => st.phases.includes(phase));
+  if (i < 0) return '';
+  return `Step ${i + 1} of ${stages.length} · ${stages[i]!.label}${progress != null ? ` · ${Math.round(progress * 100)}%` : ''}`;
 }
 
 /**
@@ -59,7 +50,7 @@ function humanStatus(load: LoadState | null, info: SceneInfo | null): string {
  * When the first frame is on screen the veil dissolves while the live model comes into
  * focus underneath (see `.viewer-stage.focus-in`).
  */
-export function LoadingVeil({ info, load, preview, title, onRetry, onBack, onCancel, onLeave }: Props) {
+export function LoadingVeil({ info, load, preview, title, onRetry, onSample, onCancel, onLeave }: Props) {
   const phase = load?.phase ?? 'idle';
   const visible = phase !== 'idle' && phase !== 'ready';
   const [details, setDetails] = useState(false);
@@ -73,6 +64,8 @@ export function LoadingVeil({ info, load, preview, title, onRetry, onBack, onCan
   const idx = ORDER.indexOf(phase);
   const progress =
     phase === 'reading' && load?.bytesProgress != null ? load.bytesProgress : phase === 'converting' && load?.conversionProgress != null ? load.conversionProgress : null;
+  const stages = stagesFor(info);
+  const stageState = (st: Stage) => (idx > ORDER.indexOf(st.phases[st.phases.length - 1]!) ? 'done' : idx >= ORDER.indexOf(st.phases[0]!) ? 'active' : '');
   const name = title ?? info?.name ?? 'Opening model';
   const meta = [info?.schema ? schemaLabel(info.schema) : info?.formatLabel, info?.sizeBytes ? formatBytes(info.sizeBytes) : null, info?.sourceKind === 'file' ? 'stays on your device' : null]
     .filter(Boolean)
@@ -87,12 +80,16 @@ export function LoadingVeil({ info, load, preview, title, onRetry, onBack, onCan
           <p className="veil2-kicker">{meta || 'Couldn’t open this model'}</p>
           <h2 className="veil2-title">{load.error.title}</h2>
           {load.error.hint && <p className="veil2-hint">{load.error.hint}</p>}
+          {/* recovery, the primary last */}
           <div className="veil2-actions">
-            <button className="btn primary" onClick={onRetry}>
-              Choose another file
+            <button className="btn" onClick={onLeave} data-testid="error-back">
+              Back
             </button>
-            <button className="btn" onClick={onBack}>
-              Back to gallery
+            <button className="btn" onClick={onSample} data-testid="error-sample">
+              Open a sample
+            </button>
+            <button className="btn primary" onClick={onRetry} data-testid="error-retry">
+              Try another file
             </button>
           </div>
         </div>
@@ -100,10 +97,18 @@ export function LoadingVeil({ info, load, preview, title, onRetry, onBack, onCan
         <div className="veil2-center" role="status" aria-live="polite">
           {meta && <p className="veil2-kicker">{meta}</p>}
           <h2 className="veil2-title">{name}</h2>
-          <div className={`veil2-line${progress == null ? ' indeterminate' : ''}`} aria-hidden>
-            <span style={progress != null ? { transform: `scaleX(${Math.max(0.02, progress)})` } : undefined} />
+          {/* one segment per step: done steps full, the active one by its percent (or a sweep) */}
+          <div className="veil2-line" aria-hidden>
+            {stages.map((st) => {
+              const state = stageState(st);
+              return (
+                <span key={st.id} className={`seg ${state}${state === 'active' && progress == null ? ' indeterminate' : ''}`}>
+                  <i style={state === 'active' && progress != null ? { transform: `scaleX(${Math.max(0.02, progress)})` } : undefined} />
+                </span>
+              );
+            })}
           </div>
-          <p className="veil2-status">{humanStatus(load, info)}</p>
+          <p className="veil2-status" data-testid="load-step">{stepStatus(stages, phase, progress)}</p>
           {visible && (
             <div className="veil2-actions">
               <button className="btn" onClick={onCancel} data-testid="load-cancel">
@@ -115,14 +120,12 @@ export function LoadingVeil({ info, load, preview, title, onRetry, onBack, onCan
             </div>
           )}
           <button className="veil2-more" onClick={() => setDetails((v) => !v)} aria-expanded={details}>
-            {details ? 'Hide details' : 'Details'}
+            {details ? 'Hide details' : 'Show details'}
           </button>
           {details && (
             <ul className="stages veil2-stages">
-              {stagesFor(info).map((st) => {
-                const first = ORDER.indexOf(st.phases[0]!);
-                const last = ORDER.indexOf(st.phases[st.phases.length - 1]!);
-                const state = idx > last ? 'done' : idx >= first ? 'active' : '';
+              {stages.map((st) => {
+                const state = stageState(st);
                 return (
                   <li key={st.id} className={`stage ${state}`}>
                     <span className="mark">{state === 'done' && <Icon name="check" />}</span>

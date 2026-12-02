@@ -5,10 +5,13 @@ import type { BimViewerEngine } from '../../engine/fragments/BimViewerEngine';
 import { track } from '../../growth/events';
 import { buildHealthReport, type HealthInputs } from '../../growth/healthReport';
 import { spatialSenseUrl, SPATIALSENSE_FREE_TRIAL } from '../../growth/links';
+import { useEscape } from '../../hooks/keys';
+import { saveBlob } from '../../platform';
 import type { LoadState, SceneInfo } from '../../types/scene';
+import { Fold } from '../common/Fold';
 import { Icon, type IconName } from '../common/Icon';
 
-/** Scene report: measured facts + advice that leads to SpatialSense. */
+/** Scene report: four headline facts (the rest under "Show details") + advice that leads to SpatialSense. */
 export function SceneReport({
   engine,
   info,
@@ -39,17 +42,15 @@ export function SceneReport({
             <Icon name="close" />
           </button>
         </header>
-        <dl className="kv">
-          {report.facts.map((f) => (
-            <div key={f.label} style={{ display: 'contents' }}>
-              <dt>{f.label}</dt>
-              <dd>{f.value}</dd>
-            </div>
-          ))}
-        </dl>
+        <Facts facts={report.facts.slice(0, 4)} />
+        {report.facts.length > 4 && (
+          <Fold label="Show details" openLabel="Hide details">
+            <Facts facts={report.facts.slice(4)} />
+          </Fold>
+        )}
         {report.recommendations.length > 0 && (
           <>
-            <h4 style={{ margin: '18px 0 0', fontSize: 11, letterSpacing: '0.12em', textTransform: 'uppercase', color: 'var(--text-3)' }}>What would help</h4>
+            <h4 style={{ margin: '18px 0 0', fontSize: 12, letterSpacing: '0.12em', textTransform: 'uppercase', color: 'var(--text-3)' }}>What would help</h4>
             <ul className="recs">
               {report.recommendations.map((r) => (
                 <li key={r.id}>
@@ -73,9 +74,22 @@ export function SceneReport({
             Explore SpatialSense <Icon name="arrowRight" />
           </a>
         </div>
-        <p style={{ color: 'var(--text-3)', fontSize: 11.5, margin: '12px 0 0' }}>Measured on this device and this file. Nothing here was sent anywhere.</p>
+        <p style={{ color: 'var(--text-3)', fontSize: 12, margin: '12px 0 0' }}>Measured on this device and this file. Nothing here was sent anywhere.</p>
       </div>
     </aside>
+  );
+}
+
+function Facts({ facts }: { facts: { label: string; value: string }[] }) {
+  return (
+    <dl className="kv">
+      {facts.map((f) => (
+        <div key={f.label} style={{ display: 'contents' }}>
+          <dt>{f.label}</dt>
+          <dd>{f.value}</dd>
+        </div>
+      ))}
+    </dl>
   );
 }
 
@@ -92,10 +106,11 @@ export function UseCasePrompt({ sample, active, hidden = false, delayMs = 20000 
     }, delayMs);
     return () => window.clearTimeout(id);
   }, [active, sample.id, delayMs]);
+  useEscape(show && !hidden, () => setShow(false));
   if (!show || hidden) return null;
   return (
     <div className="usecase glass" role="complementary" data-testid="usecase-prompt">
-      <button className="icon-btn x" style={{ width: 30, height: 30 }} onClick={() => setShow(false)} aria-label="Dismiss">
+      <button className="icon-btn x" onClick={() => setShow(false)} aria-label="Dismiss">
         <Icon name="close" />
       </button>
       <b>{sample.useCase.headline}</b>
@@ -136,14 +151,18 @@ export function gateCta(tool: ProTool): { label: string; href: string } {
     : { label: 'Sign up for free today', href: spatialSenseUrl('pro_tool', SPATIALSENSE_FREE_TRIAL, { tool }) };
 }
 
-export function ProToolGate({ tool, onClose }: { tool: ProTool; onClose: () => void }) {
+/** The gate card opens next to the control that opened it: under the Share pill, or above the dock. */
+export function ProToolGate({ tool, atTop = false, onClose }: { tool: ProTool; atTop?: boolean; onClose: () => void }) {
   const t = PRO_TOOLS.find((p) => p.id === tool)!;
   const cta = gateCta(tool);
   return (
-    <div className="pro-gate glass" role="dialog" aria-label={t.title} data-testid="pro-gate">
+    <div className={`pro-gate glass${atTop ? ' at-top' : ''}`} role="dialog" aria-label={t.title} data-testid="pro-gate">
       <b>{t.title}</b>
       <p>{t.body}</p>
       <div className="row">
+        <button className="btn sm" onClick={onClose}>
+          Not now
+        </button>
         <a
           className="btn primary sm"
           href={cta.href}
@@ -153,16 +172,13 @@ export function ProToolGate({ tool, onClose }: { tool: ProTool; onClose: () => v
         >
           {cta.label} <Icon name="arrowRight" />
         </a>
-        <button className="btn sm" onClick={onClose}>
-          Not now
-        </button>
       </div>
     </div>
   );
 }
 
-/** PNG export of the current view, with a tasteful optional attribution mark. */
-export async function exportCapture(engine: BimViewerEngine, sceneName: string, watermark: boolean): Promise<void> {
+/** PNG export of the current view, with a tasteful optional attribution mark. Resolves to the saved file's name. */
+export async function exportCapture(engine: BimViewerEngine, sceneName: string, watermark: boolean): Promise<string | null> {
   const frame = engine.captureFrame();
   const ctx = frame.getContext('2d')!;
   if (watermark) {
@@ -179,15 +195,10 @@ export async function exportCapture(engine: BimViewerEngine, sceneName: string, 
     ctx.drawImage(logo, frame.width - w - pad * 1.6, frame.height - h - pad * 1.45, w, h);
   }
   const blob = await new Promise<Blob | null>((r) => frame.toBlob(r, 'image/png'));
-  if (!blob) return;
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = `${sceneName.replace(/\.[a-z0-9]+$/i, '') || 'scene'}-spatialsense.png`;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  if (!blob) return null;
+  const name = saveBlob(blob, `${sceneName.replace(/\.[a-z0-9]+$/i, '') || 'scene'}-spatialsense.png`);
   track('capture_exported', { watermark });
+  return name;
 }
 
 function loadImage(src: string): Promise<HTMLImageElement> {

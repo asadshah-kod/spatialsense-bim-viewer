@@ -39,6 +39,7 @@ const PATHS = {
   stream: 'M3 12h3l3-7 4 14 3-7h5',
   more: 'M6.25 12a1 1 0 1 1-2 0 1 1 0 0 1 2 0ZM13 12a1 1 0 1 1-2 0 1 1 0 0 1 2 0ZM19.75 12a1 1 0 1 1-2 0 1 1 0 0 1 2 0Z',
   chevronLeft: 'M15 5l-7 7 7 7',
+  menu: 'M4 7h16M4 12h16M4 17h16',
 } as const;
 
 export type IconName = keyof typeof PATHS;

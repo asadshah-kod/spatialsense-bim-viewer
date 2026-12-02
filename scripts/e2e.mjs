@@ -7,11 +7,14 @@
 // big real-world IFC to see conversion progress and timings that mean something. --ifc2 is a
 // second model for the swap check (default: the IFC4.3 bridge sample).
 // Playwright is not a dependency of this app: set PLAYWRIGHT_MODULE to a Playwright install,
-// or it falls back to the one in the SpatialSense monorepo next to this repo.
+// otherwise `playwright` is resolved from node_modules (clear message and exit 2 if missing). The browser is
+// Playwright's own Chromium unless CHROME_PATH (a browser binary) or PW_CHANNEL (chrome, msedge) is set.
+// Runs on Linux, macOS and Windows.
 // Writes docs/screenshots/*.png and docs/e2e-report.json.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 
 import { boxIfc } from './fixtures/make-ifc.mjs';
@@ -21,16 +24,31 @@ const arg = (k, d) => {
   const i = args.indexOf(k);
   return i >= 0 ? args[i + 1] : d;
 };
-const ROOT = path.dirname(path.dirname(new URL(import.meta.url).pathname));
+const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const BASE = arg('--url', 'http://127.0.0.1:5200/');
 const IFC = path.resolve(arg('--ifc', path.join(ROOT, 'public/samples/ifc/large-building.ifc')));
 const IFC2 = path.resolve(arg('--ifc2', path.join(ROOT, 'public/samples/ifc/infra-bridge-ifc4x3.ifc')));
 const HEADFUL = args.includes('--headful');
 const SHOTS = path.join(ROOT, 'docs/screenshots');
+for (const f of [IFC, IFC2]) {
+  if (!fs.existsSync(f)) {
+    console.log(`SKIP  e2e: test IFC not found at ${f} (pass --ifc / --ifc2 with an existing .ifc file)`);
+    process.exit(0);
+  }
+}
 fs.mkdirSync(SHOTS, { recursive: true });
 
-const pwPath = process.env.PLAYWRIGHT_MODULE ?? path.join(ROOT, '../kodifly-platform/node_modules/.pnpm/playwright@1.60.0/node_modules/playwright');
-const { chromium } = createRequire(import.meta.url)(pwPath);
+const pwPath = process.env.PLAYWRIGHT_MODULE ?? 'playwright';
+/** CHROME_PATH=/path/to/chrome or PW_CHANNEL=chrome|msedge; otherwise Playwright's own Chromium (npx playwright install chromium). */
+const browserFrom = (env) => (env.CHROME_PATH ? { executablePath: env.CHROME_PATH } : env.PW_CHANNEL ? { channel: env.PW_CHANNEL } : {});
+const { chromium } = (() => {
+  try {
+    return createRequire(import.meta.url)(pwPath);
+  } catch {
+    console.error('Playwright not found: set PLAYWRIGHT_MODULE to a Playwright install (e.g. path/to/node_modules/playwright).');
+    process.exit(2);
+  }
+})();
 
 const report = { base: BASE, when: new Date().toISOString(), files: { ifc: path.basename(IFC), ifc2: path.basename(IFC2) }, checks: [], scenes: {} };
 const check = (name, ok, detail = '') => {
@@ -38,8 +56,8 @@ const check = (name, ok, detail = '') => {
   console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? `  — ${detail}` : ''}`);
 };
 
-// Vulkan ANGLE reaches the real GPU in headless Chrome on Linux (GL falls back to SwiftShader)
-const browser = await chromium.launch({ channel: 'chrome', headless: !HEADFUL, args: ['--use-angle=vulkan', '--enable-features=Vulkan', '--enable-gpu', '--ignore-gpu-blocklist'] });
+// Linux only: Vulkan ANGLE reaches the real GPU in headless Chrome (GL falls back to SwiftShader)
+const browser = await chromium.launch({ ...browserFrom(process.env), headless: !HEADFUL, args: [...(process.platform === 'linux' ? ['--use-angle=vulkan', '--enable-features=Vulkan'] : []), '--enable-gpu', '--ignore-gpu-blocklist'] });
 const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 });
 const page = await ctx.newPage();
 const errors = [];
@@ -211,7 +229,7 @@ const badMsg = await page.locator('.error-card').innerText().catch(() => '');
 check('renamed non-IFC .ifc is rejected before conversion, with a reason', badPhase === 'error' && /ISO-10303-21/.test(badMsg), badMsg.split('\n').slice(0, 2).join(' / '));
 await page.screenshot({ path: path.join(SHOTS, '03-invalid-ifc.png') });
 const baseline = await engine(() => ({ textures: window.__bimViewer.getStats().textures, geometries: window.__bimViewer.getStats().geometries }));
-await page.locator('.error-card .btn', { hasText: 'Back to gallery' }).click();
+await page.locator('[data-testid=error-back]').click();
 
 // ─── 2b. Damaged IFC fails fast; Cancel / Back / Esc leave a load cleanly ───
 // in-app navigation: a reload would empty the session library
@@ -304,11 +322,18 @@ const toast = await toastPromise;
 check('double-click focus responds', /Focused|centred/i.test(toast), toast.trim());
 
 // quality change without reload: resolution and edges change, the model stays
+// (quality lives in View options › Advanced)
+const pickQuality = async (q) => {
+  await page.click('[data-testid="more-menu"]');
+  await page.locator('.more-pop .fold > summary').click();
+  await page.click(`[data-testid="quality-${q}"]`);
+  await page.keyboard.press('Escape');
+};
 const idBefore = await engine(() => window.__bimViewer.info.id);
-await page.click('[data-testid="quality-ultra"]');
+await pickQuality('ultra');
 await page.waitForTimeout(800);
 const sUltra = await stats();
-await page.click('[data-testid="quality-performance"]');
+await pickQuality('performance');
 await page.waitForTimeout(1200);
 const sPerf = await stats();
 const q = await engine(() => ({ id: window.__bimViewer.info.id, preset: window.__bimViewer.preset }));
@@ -318,7 +343,7 @@ check(
   `pixel ratio ${sUltra.drawingBuffer.pixelRatio} → ${sPerf.drawingBuffer.pixelRatio}, edges off, same model id`,
 );
 report.scenes.ifc.performanceQuality = await interact('.ifc @Performance');
-await page.click('[data-testid="quality-quality"]');
+await pickQuality('quality');
 await page.waitForTimeout(1200);
 report.scenes.ifc.qualityQuality = await interact('.ifc @Quality');
 
@@ -326,17 +351,18 @@ report.scenes.ifc.qualityQuality = await interact('.ifc @Quality');
 await page.keyboard.press('i');
 await page.keyboard.press('p');
 await page.waitForTimeout(1200);
+await page.locator('.inspector .inspector-more > summary').click();
 const inspector = await page.locator('.inspector').innerText();
 check('inspector shows measured IFC facts', /IFC schema/.test(inspector) && /Elements/.test(inspector) && /Storeys/.test(inspector) && /Conversion/.test(inspector));
 await page.screenshot({ path: path.join(SHOTS, '05-viewer-inspector-perf.png') });
 await page.keyboard.press('i');
 await page.keyboard.press('p');
 
-// fullscreen
-await page.click('button[aria-label="Toggle fullscreen"]');
+// fullscreen: the top bar button, then F
+await page.click('button[aria-label="Toggle full screen"]');
 await page.waitForTimeout(500);
 const fs1 = await page.evaluate(() => document.fullscreenElement != null);
-await page.keyboard.press('Shift+F');
+await page.keyboard.press('f');
 await page.waitForTimeout(400);
 const fs2 = await page.evaluate(() => document.fullscreenElement != null);
 check('fullscreen enters and exits', fs1 && !fs2, `entered=${fs1} exited=${!fs2}`);
@@ -347,11 +373,10 @@ await page.waitForTimeout(1300);
 const hits = await modelPoints();
 const a = hits[0];
 const b = hits.reduce((best, h) => (Math.hypot(h.x - a.x, h.y - a.y) > Math.hypot(best.x - a.x, best.y - a.y) ? h : best), a);
-await page.click('[data-testid="more-menu"]');
 await page.click('[data-testid="measure-distance"]');
 await page.waitForTimeout(200);
 const hint = await page.locator('[data-testid="measure-hint"]').innerText().catch(() => '');
-check('distance tool arms from the dock menu, with a hint', /Click two points/.test(hint), hint.split('\n')[0]);
+check('distance tool arms from the dock, with a hint', /Click two points/.test(hint), hint.split('\n')[0]);
 await page.mouse.click(a.x, a.y);
 await page.waitForTimeout(500);
 const pending = await engine(() => window.__bimViewer.measureState.pending);
